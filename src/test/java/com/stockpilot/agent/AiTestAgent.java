@@ -29,11 +29,10 @@ public class AiTestAgent {
             "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s";
     private static final List<String> GEMINI_MODELS = List.of(
             "gemini-3.5-flash-lite",
-            "gemini-2.5-flash",
-            "gemini-2.5-flash-lite"
+            "gemini-3.5-flash"
     );
-    private static final int MAX_ATTEMPTS = 6;
-    private static final long[] RETRY_DELAYS_SECONDS = {3, 5, 8, 10, 10};
+    private static final int MAX_ATTEMPTS = 8;
+    private static final long[] RETRY_DELAYS_SECONDS = {4, 6, 8, 10, 12, 15, 15};
 
     private final ObjectMapper objectMapper;
     private final HttpClient llmHttpClient;
@@ -330,9 +329,10 @@ public class AiTestAgent {
         String body = objectMapper.writeValueAsString(requestPayload);
         String encodedKey = URLEncoder.encode(apiKey, StandardCharsets.UTF_8);
         String lastErrorMessage = "";
+        int modelIndex = 0;
 
         for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-            String model = GEMINI_MODELS.get(Math.min(attempt / 2, GEMINI_MODELS.size() - 1));
+            String model = GEMINI_MODELS.get(modelIndex);
             String url = GEMINI_ENDPOINT_TEMPLATE.formatted(model, encodedKey);
 
             HttpRequest request = HttpRequest.newBuilder()
@@ -363,6 +363,11 @@ public class AiTestAgent {
             }
 
             lastErrorMessage = "Model=" + model + ", HTTP " + statusCode + " - " + response.body();
+            if (statusCode == 404) {
+                modelIndex = (modelIndex + 1) % GEMINI_MODELS.size();
+                continue;
+            }
+
             boolean isTransient = statusCode == 503 || statusCode == 429;
             if (!isTransient) {
                 throw new IllegalStateException("Gemini API kalıcı hata yanıtı döndürdü (" + lastErrorMessage + ")");
@@ -371,11 +376,14 @@ public class AiTestAgent {
             if (attempt < MAX_ATTEMPTS - 1) {
                 long delaySeconds = RETRY_DELAYS_SECONDS[Math.min(attempt, RETRY_DELAYS_SECONDS.length - 1)];
                 Thread.sleep(delaySeconds * 1000L);
+                if (attempt % 2 == 1) {
+                    modelIndex = (modelIndex + 1) % GEMINI_MODELS.size();
+                }
             }
         }
 
         throw new IllegalStateException(
-                "Gemini API " + MAX_ATTEMPTS + " deneme sonrasında 503/429 nedeniyle yanıt vermedi. Son hata: " + lastErrorMessage);
+                "Gemini API " + MAX_ATTEMPTS + " deneme sonrasında 503/429/404 nedeniyle yanıt vermedi. Son hata: " + lastErrorMessage);
     }
 
     private String stripMarkdownCodeFences(String raw) {
