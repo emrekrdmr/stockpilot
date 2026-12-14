@@ -1,0 +1,29 @@
+# Build & Test Outputs
+target/
+ai-test-report.md
+
+# Environment & Secrets
+.env
+.env.*
+
+# IDE & Editor Files
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log
+
+# Keep Maven Wrapper in repository
+!mvnw
+!mvnw.cmd
+!.mvn/
+!.mvn/wrapper/
+!.mvn/wrapper/maven-wrapper.properties
