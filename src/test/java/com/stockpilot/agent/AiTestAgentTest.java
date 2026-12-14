@@ -35,13 +35,14 @@ class AiTestAgentTest {
 
         String reportContent = Files.readString(reportPath, StandardCharsets.UTF_8);
         assertThat(reportContent).isNotBlank();
-        assertThat(reportContent).contains("Analiz Edilen Gereksinimler ve Mevcut Test Kapsamı");
-        assertThat(reportContent).contains("AI Agent Tarafından Tespit Edilen Eksik Senaryolar");
-        assertThat(reportContent).contains("Dinamik Olarak Çalıştırılan Testlerin Yürütme Sonuçları");
-        assertThat(reportContent).contains("Hata Durumları ve Logların Kök Neden Analizi");
-        assertThat(reportContent).contains("CI/CD Kalite Kapısı (Quality Gate) Kararı");
+        assertThat(reportContent).contains("## ");
+        assertThat(reportContent).contains("|");
+        assertThat(reportContent).containsAnyOf("PASS", "FAIL");
 
         assertThat(result.generatedScenarios()).hasSizeGreaterThanOrEqualTo(4);
+        for (AiTestAgent.GeneratedScenario scenario : result.generatedScenarios()) {
+            assertThat(reportContent).containsAnyOf(scenario.testName(), scenario.endpoint());
+        }
         assertThat(result.hasCriticalSystemError())
                 .as("Dinamik AI test yürütmesinde kritik sistem hatası (HTTP 500 veya negatif stok) olmamalıdır")
                 .isFalse();

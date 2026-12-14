@@ -288,12 +288,12 @@ public class AiTestAgent {
 
         String prompt = """
                 Aşağıdaki verileri kullanarak Türkçe, teknik ve kapsamlı bir Markdown raporu oluştur.
-                Rapor KESİNLİKLE şu 5 başlığı birebir içermelidir:
-                1. ## 1. Analiz Edilen Gereksinimler ve Mevcut Test Kapsamı
-                2. ## 2. AI Agent Tarafından Tespit Edilen Eksik Senaryolar (Edge Cases)
-                3. ## 3. Dinamik Olarak Çalıştırılan Testlerin Yürütme Sonuçları (Pass/Fail Tablosu)
-                4. ## 4. Hata Durumları ve Logların Kök Neden Analizi
-                5. ## 5. CI/CD Kalite Kapısı (Quality Gate) Kararı
+                Rapor KESİNLİKLE aşağıdaki 5 bölüm başlığını değiştirmeden, sabit şablona birebir uyarak içermelidir:
+                ## 1. Analiz Edilen Gereksinimler ve Mevcut Test Kapsamı
+                ## 2. AI Agent Tarafından Tespit Edilen Eksik Senaryolar
+                ## 3. Dinamik Olarak Çalıştırılan Testlerin Yürütme Sonuçları
+                ## 4. Hata Durumları ve Logların Kök Neden Analizi
+                ## 5. CI/CD Kalite Kapısı (Quality Gate) Kararı
 
                 Önceki Surefire Test Raporları:
                 %s
