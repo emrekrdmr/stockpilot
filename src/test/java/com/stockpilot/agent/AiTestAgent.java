@@ -26,7 +26,14 @@ import java.util.stream.Stream;
 public class AiTestAgent {
 
     private static final String GEMINI_ENDPOINT_TEMPLATE =
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=%s";
+            "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s";
+    private static final List<String> GEMINI_MODELS = List.of(
+            "gemini-3.5-flash-lite",
+            "gemini-2.5-flash",
+            "gemini-2.5-flash-lite"
+    );
+    private static final int MAX_ATTEMPTS = 6;
+    private static final long[] RETRY_DELAYS_SECONDS = {3, 5, 8, 10, 10};
 
     private final ObjectMapper objectMapper;
     private final HttpClient llmHttpClient;
@@ -321,36 +328,54 @@ public class AiTestAgent {
                         "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))));
 
         String body = objectMapper.writeValueAsString(requestPayload);
-        String url = GEMINI_ENDPOINT_TEMPLATE.formatted(URLEncoder.encode(apiKey, StandardCharsets.UTF_8));
+        String encodedKey = URLEncoder.encode(apiKey, StandardCharsets.UTF_8);
+        String lastErrorMessage = "";
 
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(url))
-                .header("Content-Type", "application/json")
-                .timeout(Duration.ofSeconds(60))
-                .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
-                .build();
+        for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+            String model = GEMINI_MODELS.get(Math.min(attempt / 2, GEMINI_MODELS.size() - 1));
+            String url = GEMINI_ENDPOINT_TEMPLATE.formatted(model, encodedKey);
 
-        HttpResponse<String> response;
-        try {
-            response = llmHttpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        } catch (IOException | InterruptedException ex) {
-            if (ex instanceof InterruptedException) {
-                Thread.currentThread().interrupt();
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofSeconds(60))
+                    .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+                    .build();
+
+            HttpResponse<String> response;
+            try {
+                response = llmHttpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            } catch (IOException | InterruptedException ex) {
+                if (ex instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
+                throw new IllegalStateException("Gemini API çağrısı sırasında ağ/bağlantı hatası oluştu.", ex);
             }
-            throw new IllegalStateException("Gemini API çağrısı sırasında ağ/bağlantı hatası oluştu.", ex);
+
+            int statusCode = response.statusCode();
+            if (statusCode >= 200 && statusCode < 300) {
+                JsonNode root = objectMapper.readTree(response.body());
+                JsonNode textNode = root.path("candidates").path(0).path("content").path("parts").path(0).path("text");
+                if (textNode.isMissingNode() || textNode.asText().isBlank()) {
+                    throw new IllegalStateException("Gemini API yanıtında beklenen metin içeriği bulunamadı: " + response.body());
+                }
+                return textNode.asText();
+            }
+
+            lastErrorMessage = "Model=" + model + ", HTTP " + statusCode + " - " + response.body();
+            boolean isTransient = statusCode == 503 || statusCode == 429;
+            if (!isTransient) {
+                throw new IllegalStateException("Gemini API kalıcı hata yanıtı döndürdü (" + lastErrorMessage + ")");
+            }
+
+            if (attempt < MAX_ATTEMPTS - 1) {
+                long delaySeconds = RETRY_DELAYS_SECONDS[Math.min(attempt, RETRY_DELAYS_SECONDS.length - 1)];
+                Thread.sleep(delaySeconds * 1000L);
+            }
         }
 
-        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IllegalStateException(
-                    "Gemini API başarısız HTTP yanıtı döndürdü: " + response.statusCode() + " - " + response.body());
-        }
-
-        JsonNode root = objectMapper.readTree(response.body());
-        JsonNode textNode = root.path("candidates").path(0).path("content").path("parts").path(0).path("text");
-        if (textNode.isMissingNode() || textNode.asText().isBlank()) {
-            throw new IllegalStateException("Gemini API yanıtında beklenen metin içeriği bulunamadı: " + response.body());
-        }
-        return textNode.asText();
+        throw new IllegalStateException(
+                "Gemini API " + MAX_ATTEMPTS + " deneme sonrasında 503/429 nedeniyle yanıt vermedi. Son hata: " + lastErrorMessage);
     }
 
     private String stripMarkdownCodeFences(String raw) {
