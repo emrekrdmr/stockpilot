@@ -124,4 +124,31 @@ class StockE2ETest {
         );
         assertThat(dangerAlert.getText()).contains("Yetersiz stok!");
     }
+
+    @Test
+    @Order(4)
+    void stockOutViaUiDecreasesStockAndLogsOutMovement() {
+        driver.get(baseUrl());
+
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.id("outWarehouse")));
+
+        new Select(driver.findElement(By.id("outWarehouse"))).selectByVisibleText("Merkez Depo (İstanbul)");
+        new Select(driver.findElement(By.id("outProduct")))
+                .selectByVisibleText("SP-1001 - Kablosuz Barkod Okuyucu");
+
+        WebElement quantityInput = driver.findElement(By.id("outQuantity"));
+        quantityInput.clear();
+        quantityInput.sendKeys("3");
+
+        driver.findElement(By.cssSelector("form[action='/stocks/out'] button[type='submit']")).click();
+
+        WebElement successAlert = wait.until(
+                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success"))
+        );
+        assertThat(successAlert.getText()).contains("Stok çıkışı başarıyla tamamlandı.");
+
+        String pageSource = driver.getPageSource();
+        assertThat(pageSource).contains("42 adet");
+        assertThat(pageSource).contains("OUT");
+    }
 }

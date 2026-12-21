@@ -84,6 +84,21 @@ public class StockController {
         return "redirect:/";
     }
 
+    @PostMapping("/stocks/out")
+    public String stockOut(
+            @RequestParam Long warehouseId,
+            @RequestParam Long productId,
+            @RequestParam Integer quantity,
+            RedirectAttributes redirectAttributes) {
+        try {
+            stockService.removeStock(warehouseId, productId, quantity);
+            redirectAttributes.addFlashAttribute("successMessage", "Stok çıkışı başarıyla tamamlandı.");
+        } catch (InsufficientStockException | IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/";
+    }
+
     @PostMapping("/stocks/transfer")
     public String transferStock(
             @RequestParam Long sourceWarehouseId,

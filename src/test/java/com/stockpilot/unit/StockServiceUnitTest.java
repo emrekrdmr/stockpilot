@@ -160,4 +160,45 @@ class StockServiceUnitTest {
         verify(stockRepository, never()).save(any());
         verify(stockMovementRepository, never()).save(any());
     }
+
+    @Test
+    void removeStock_validQuantity_decreasesStockAndSavesOutMovement() {
+        Stock existingStock = new Stock(merkezDepo, product, 25);
+        when(warehouseRepository.findById(1L)).thenReturn(Optional.of(merkezDepo));
+        when(productRepository.findById(10L)).thenReturn(Optional.of(product));
+        when(stockRepository.findByWarehouseIdAndProductId(1L, 10L)).thenReturn(Optional.of(existingStock));
+        when(stockRepository.save(any(Stock.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(stockMovementRepository.save(any(StockMovement.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        StockMovement result = stockService.removeStock(1L, 10L, 10);
+
+        assertThat(existingStock.getQuantity()).isEqualTo(15);
+        verify(stockRepository).save(existingStock);
+
+        ArgumentCaptor<StockMovement> movementCaptor = ArgumentCaptor.forClass(StockMovement.class);
+        verify(stockMovementRepository).save(movementCaptor.capture());
+
+        StockMovement savedMovement = movementCaptor.getValue();
+        assertThat(savedMovement.getMovementType()).isEqualTo(MovementType.OUT);
+        assertThat(savedMovement.getSourceWarehouse()).isEqualTo(merkezDepo);
+        assertThat(savedMovement.getTargetWarehouse()).isNull();
+        assertThat(savedMovement.getProduct()).isEqualTo(product);
+        assertThat(savedMovement.getQuantity()).isEqualTo(10);
+        assertThat(result).isEqualTo(savedMovement);
+    }
+
+    @Test
+    void removeStock_insufficientStock_throwsInsufficientStockException() {
+        Stock existingStock = new Stock(merkezDepo, product, 5);
+        when(warehouseRepository.findById(1L)).thenReturn(Optional.of(merkezDepo));
+        when(productRepository.findById(10L)).thenReturn(Optional.of(product));
+        when(stockRepository.findByWarehouseIdAndProductId(1L, 10L)).thenReturn(Optional.of(existingStock));
+
+        assertThatThrownBy(() -> stockService.removeStock(1L, 10L, 12))
+                .isInstanceOf(InsufficientStockException.class);
+
+        assertThat(existingStock.getQuantity()).isEqualTo(5);
+        verify(stockRepository, never()).save(any());
+        verify(stockMovementRepository, never()).save(any());
+    }
 }

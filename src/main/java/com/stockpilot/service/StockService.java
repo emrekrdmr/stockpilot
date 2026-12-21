@@ -110,6 +110,46 @@ public class StockService {
     }
 
     @Transactional
+    public StockMovement removeStock(Long warehouseId, Long productId, Integer quantity) {
+        if (quantity == null || quantity <= 0) {
+            throw new IllegalArgumentException("Stok çıkış miktarı 0 veya negatif olamaz.");
+        }
+
+        Warehouse warehouse = findWarehouseOrThrow(warehouseId, "Kaynak depo bulunamadı.");
+        Product product = findProductOrThrow(productId);
+
+        Stock stock = stockRepository
+                .findByWarehouseIdAndProductId(warehouse.getId(), product.getId())
+                .orElse(null);
+
+        int availableQuantity = stock != null ? stock.getQuantity() : 0;
+        if (availableQuantity < quantity) {
+            throw new InsufficientStockException(
+                    String.format(
+                            "Yetersiz stok! '%s' deposunda '%s' ürününden yalnızca %d adet var (istenen: %d).",
+                            warehouse.getName(),
+                            product.getName(),
+                            availableQuantity,
+                            quantity
+                    )
+            );
+        }
+
+        stock.setQuantity(availableQuantity - quantity);
+        stockRepository.save(stock);
+
+        StockMovement movement = new StockMovement(
+                warehouse,
+                null,
+                product,
+                quantity,
+                MovementType.OUT,
+                LocalDateTime.now()
+        );
+        return stockMovementRepository.save(movement);
+    }
+
+    @Transactional
     public StockMovement transferStock(Long sourceWarehouseId, Long targetWarehouseId, Long productId, int quantity) {
         // Kural 1: Transfer miktarı 0 veya negatif olamaz.
         if (quantity <= 0) {

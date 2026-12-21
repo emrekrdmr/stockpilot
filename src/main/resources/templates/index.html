@@ -243,6 +243,40 @@
         </div>
     </div>
 
+    <!-- Stok Çıkışı (OUT) -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-6 col-xl-4">
+            <div class="card h-100">
+                <div class="card-header py-3">
+                    <i class="bi bi-box-arrow-up text-danger me-1"></i> Stok Çıkışı (Eksiltme)
+                </div>
+                <div class="card-body">
+                    <form th:action="@{/stocks/out}" method="post">
+                        <div class="mb-2">
+                            <label for="outWarehouse" class="form-label small fw-semibold">Kaynak Depo</label>
+                            <select id="outWarehouse" name="warehouseId" class="form-select form-select-sm" required>
+                                <option th:each="w : ${warehouses}" th:value="${w.id}" th:text="${w.name + ' (' + w.location + ')'}"></option>
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label for="outProduct" class="form-label small fw-semibold">Ürün</label>
+                            <select id="outProduct" name="productId" class="form-select form-select-sm" required>
+                                <option th:each="p : ${products}" th:value="${p.id}" th:text="${p.sku + ' - ' + p.name}"></option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="outQuantity" class="form-label small fw-semibold">Miktar</label>
+                            <input type="number" id="outQuantity" name="quantity" min="1" class="form-control form-control-sm" placeholder="Çıkış adedi" required>
+                        </div>
+                        <button type="submit" class="btn btn-danger btn-sm w-100">
+                            <i class="bi bi-dash-circle me-1"></i> Stoktan Düş
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Güncel Stok Durumu & Son Stok Hareketleri -->
     <div class="row g-4 mb-4">
         <div class="col-lg-6">
