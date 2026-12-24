@@ -114,11 +114,15 @@ public class AiTestAgent {
                 Sen kıdemli bir QA otomasyon ve güvenlik/sınır testi mühendisisin.
                 Aşağıdaki StockPilot Spring Boot uygulamasının kaynak kodlarını ve mevcut testlerini analiz et.
 
+                Sistem Mimarisi (15 Tablo, 3 Rol: ADMIN/MANAGER/STAFF, 17 Ekran):
+                - Çekirdek Tablolar: Warehouse, Product, Stock, StockMovement
+                - Genişletilmiş Tablolar: AppUser, Category, Brand, Supplier, Customer, Shelf, PurchaseOrder, SalesOrder, Shipment, StockAudit, AuditLog
+                - Yeni Endpoint'ler: /categories, /brands, /suppliers, /customers, /shelves, /purchase-orders, /sales-orders, /shipments, /audits, /users
+
                 Başlangıç Verileri (DataInitializer):
-                - Depo ID 1: Merkez Depo (İstanbul)
-                - Depo ID 2: Şube Depo (Ankara)
-                - Ürün ID 1: SP-1001 (Kablosuz Barkod Okuyucu, fiyat: 2450.00) -> Depo 1'de 50 adet, Depo 2'de 10 adet
-                - Ürün ID 2: SP-1002 (Termal Etiket Yazıcı, fiyat: 5800.00) -> Depo 1'de 20 adet, Depo 2'de 0 adet
+                - Depo ID 1: Merkez Depo (İstanbul), Depo ID 2: Şube Depo (Ankara)
+                - Ürün ID 1: SP-1001 (fiyat: 2450.00), Ürün ID 2: SP-1002 (fiyat: 5800.00)
+                - Tedarikçi ID 1, Müşteri ID 1, Satış Siparişi ID 1 mevcut
 
                 [StockService.java]
                 %s
@@ -137,14 +141,13 @@ public class AiTestAgent {
 
                 GÖREV:
                 Mevcut testlerde kapsanmayan EN AZ 4 kritik sınır/hata senaryosu (edge case) üret
-                (örneğin: boş depo adı/konumu, negatif ürün fiyatı, mükerrer SKU ile ürün ekleme,
-                stok girişinde 0/negatif miktar, var olmayan depo/ürün ID ile işlem, stok kaydı olmayan
-                ürünün transferi vb.).
+                (örneğin: boş kategori/tedarikçi/müşteri adı, negatif raf kapasitesi, negatif sipariş tutarı,
+                stok çıkışında yetersiz/sıfır miktar, mükerrer SKU ile ürün ekleme, var olmayan depo/ürün ID ile işlem vb.).
 
                 YALNIZCA geçerli bir JSON dizisi (JSON array) döndür. Her eleman şu alanlara sahip olmalıdır:
                 - "testName": string
                 - "rationale": string (mevcut testlerde neden eksik olduğu ve neyi hedeflediği)
-                - "endpoint": string ("/warehouses", "/products", "/stocks/in" veya "/stocks/transfer")
+                - "endpoint": string ("/warehouses", "/products", "/stocks/in", "/stocks/out", "/stocks/transfer", "/categories", "/brands", "/suppliers", "/customers", "/shelves", "/purchase-orders", "/sales-orders", "/audits")
                 - "method": string ("POST")
                 - "formParams": object (string key -> string value, controller @RequestParam adlarıyla birebir uyumlu)
                 - "expectedBehavior": string ("SUCCESS_REDIRECT" veya "VALIDATION_OR_BUSINESS_ERROR")

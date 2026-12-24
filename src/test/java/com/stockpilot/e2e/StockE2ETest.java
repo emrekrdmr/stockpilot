@@ -160,4 +160,114 @@ class StockE2ETest {
         assertThat(pageSource).contains("42 adet");
         assertThat(pageSource).contains("OUT");
     }
+
+    private void loginAs(String username, String password) {
+        driver.get("http://localhost:" + port + "/login");
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.id("username")));
+        driver.findElement(By.id("username")).sendKeys(username);
+        driver.findElement(By.id("password")).sendKeys(password);
+        driver.findElement(By.cssSelector("button[type='submit']")).click();
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.id("sourceWarehouse")));
+    }
+
+    private void assertScreenLoads(String path, String expectedTitlePart) {
+        loginAsAdmin();
+        driver.get("http://localhost:" + port + path);
+        wait.until(ExpectedConditions.titleContains(expectedTitlePart));
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.tagName("table")));
+        assertThat(driver.getTitle()).contains(expectedTitlePart);
+        assertThat(driver.findElements(By.tagName("table"))).isNotEmpty();
+    }
+
+    @Test
+    @Order(5)
+    void invalidLoginShowsErrorMessage() {
+        driver.get("http://localhost:" + port + "/login");
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.id("username")));
+        driver.findElement(By.id("username")).sendKeys("wronguser");
+        driver.findElement(By.id("password")).sendKeys("wrongpass");
+        driver.findElement(By.cssSelector("button[type='submit']")).click();
+
+        WebElement errorAlert = wait.until(
+                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-danger"))
+        );
+        assertThat(driver.getCurrentUrl()).contains("/login");
+        assertThat(errorAlert.getText()).contains("Geçersiz");
+    }
+
+    @Test @Order(6) void warehousesScreenLoads() { assertScreenLoads("/warehouses", "Depo Yönetimi"); }
+    @Test @Order(7) void productsScreenLoads() { assertScreenLoads("/products", "Ürün Kataloğu"); }
+    @Test @Order(8) void stocksScreenLoads() { assertScreenLoads("/stocks", "Anlık Stok Durumu"); }
+    @Test @Order(9) void movementsScreenLoads() { assertScreenLoads("/movements", "Stok Hareket Geçmişi"); }
+    @Test @Order(10) void categoriesScreenLoads() { assertScreenLoads("/categories", "Kategori Yönetimi"); }
+    @Test @Order(11) void brandsScreenLoads() { assertScreenLoads("/brands", "Marka Yönetimi"); }
+    @Test @Order(12) void suppliersScreenLoads() { assertScreenLoads("/suppliers", "Tedarikçi Yönetimi"); }
+    @Test @Order(13) void customersScreenLoads() { assertScreenLoads("/customers", "Müşteri Yönetimi"); }
+    @Test @Order(14) void shelvesScreenLoads() { assertScreenLoads("/shelves", "Depo Raf"); }
+    @Test @Order(15) void purchaseOrdersScreenLoads() { assertScreenLoads("/purchase-orders", "Satın Alma Siparişleri"); }
+    @Test @Order(16) void salesOrdersScreenLoads() { assertScreenLoads("/sales-orders", "Satış Siparişleri"); }
+    @Test @Order(17) void shipmentsScreenLoads() { assertScreenLoads("/shipments", "Sevkiyat"); }
+    @Test @Order(18) void auditsScreenLoads() { assertScreenLoads("/audits", "Depo Sayım"); }
+    @Test @Order(19) void usersScreenLoads() { assertScreenLoads("/users", "Kullanıcı"); }
+    @Test @Order(20) void auditLogsScreenLoads() { assertScreenLoads("/audit-logs", "Sistem İşlem Logları"); }
+
+    @Test
+    @Order(21)
+    void createCategoryViaUiShowsInTable() {
+        loginAsAdmin();
+        driver.get("http://localhost:" + port + "/categories");
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.name("name")));
+        driver.findElement(By.name("name")).sendKeys("E2E Kategori");
+        driver.findElement(By.name("description")).sendKeys("Selenium ile eklendi");
+        driver.findElement(By.cssSelector("form[action='/categories'] button[type='submit']")).click();
+
+        WebElement successAlert = wait.until(
+                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
+        assertThat(successAlert.getText()).contains("Kategori eklendi.");
+        assertThat(driver.getPageSource()).contains("E2E Kategori");
+    }
+
+    @Test
+    @Order(22)
+    void createSupplierViaUiShowsInTable() {
+        loginAsAdmin();
+        driver.get("http://localhost:" + port + "/suppliers");
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.name("name")));
+        driver.findElement(By.name("name")).sendKeys("E2E Tedarikçi A.Ş.");
+        driver.findElement(By.name("contactEmail")).sendKeys("e2e@tedarik.com");
+        driver.findElement(By.cssSelector("form[action='/suppliers'] button[type='submit']")).click();
+
+        WebElement successAlert = wait.until(
+                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
+        assertThat(successAlert.getText()).contains("Tedarikçi eklendi.");
+        assertThat(driver.getPageSource()).contains("E2E Tedarikçi A.Ş.");
+    }
+
+    @Test
+    @Order(23)
+    void createShelfViaUiShowsInTable() {
+        loginAsAdmin();
+        driver.get("http://localhost:" + port + "/shelves");
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.name("code")));
+        driver.findElement(By.name("code")).sendKeys("E2E-R-99");
+        driver.findElement(By.name("zone")).sendKeys("Z Blok");
+        driver.findElement(By.name("capacity")).sendKeys("175");
+        driver.findElement(By.cssSelector("form[action='/shelves'] button[type='submit']")).click();
+
+        WebElement successAlert = wait.until(
+                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
+        assertThat(successAlert.getText()).contains("Raf başarıyla eklendi.");
+        assertThat(driver.getPageSource()).contains("E2E-R-99");
+    }
+
+    @Test
+    @Order(24)
+    void staffUserCannotAccessAdminUsersPage() {
+        loginAs("staff", "staff123");
+        driver.get("http://localhost:" + port + "/users");
+
+        String pageSource = driver.getPageSource();
+        assertThat(pageSource).containsAnyOf("403", "Forbidden", "Whitelabel Error Page");
+        assertThat(driver.getTitle()).doesNotContain("Kullanıcı & Rol Yönetimi");
+    }
 }
