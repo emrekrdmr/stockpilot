@@ -14,10 +14,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -26,6 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@WithMockUser(roles = "ADMIN")
 class StockIntegrationTest {
 
     @Autowired
@@ -51,6 +54,7 @@ class StockIntegrationTest {
         long initialMovementCount = stockMovementRepository.count();
 
         mockMvc.perform(post("/stocks/in")
+                        .with(csrf())
                         .param("warehouseId", warehouse.getId().toString())
                         .param("productId", product.getId().toString())
                         .param("quantity", "35"))
@@ -81,6 +85,7 @@ class StockIntegrationTest {
         stockRepository.save(new Stock(target, product, 10));
 
         mockMvc.perform(post("/stocks/transfer")
+                        .with(csrf())
                         .param("sourceWarehouseId", source.getId().toString())
                         .param("targetWarehouseId", target.getId().toString())
                         .param("productId", product.getId().toString())
@@ -115,6 +120,7 @@ class StockIntegrationTest {
         long initialMovementCount = stockMovementRepository.count();
 
         mockMvc.perform(post("/stocks/transfer")
+                        .with(csrf())
                         .param("sourceWarehouseId", source.getId().toString())
                         .param("targetWarehouseId", target.getId().toString())
                         .param("productId", product.getId().toString())

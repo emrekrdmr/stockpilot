@@ -21,7 +21,7 @@ public class StockController {
         this.stockService = stockService;
     }
 
-    @GetMapping("/")
+    @GetMapping({"/", "/dashboard"})
     public String index(Model model) {
         var warehouses = stockService.getAllWarehouses();
         var products = stockService.getAllProducts();

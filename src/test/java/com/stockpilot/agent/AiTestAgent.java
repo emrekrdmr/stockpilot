@@ -172,10 +172,16 @@ public class AiTestAgent {
                 .connectTimeout(Duration.ofSeconds(10))
                 .build();
 
+        String csrfToken = loginAsAdminAndFetchCsrf(appClient);
         List<ScenarioExecutionResult> results = new ArrayList<>();
 
         for (GeneratedScenario scenario : scenarios) {
             String formBody = encodeFormParams(scenario.formParams());
+            if (csrfToken != null && !csrfToken.isBlank()) {
+                formBody = formBody.isEmpty()
+                        ? "_csrf=" + URLEncoder.encode(csrfToken, StandardCharsets.UTF_8)
+                        : formBody + "&_csrf=" + URLEncoder.encode(csrfToken, StandardCharsets.UTF_8);
+            }
             String targetUrl = "http://localhost:" + serverPort + scenario.endpoint();
 
             HttpRequest request = HttpRequest.newBuilder()
@@ -219,6 +225,49 @@ public class AiTestAgent {
         }
 
         return results;
+    }
+
+    private String loginAsAdminAndFetchCsrf(HttpClient appClient) throws IOException, InterruptedException {
+        HttpRequest loginGet = HttpRequest.newBuilder()
+                .uri(URI.create("http://localhost:" + serverPort + "/login"))
+                .timeout(Duration.ofSeconds(10))
+                .GET()
+                .build();
+        HttpResponse<String> loginPage = appClient.send(loginGet, HttpResponse.BodyHandlers.ofString());
+        String loginCsrf = extractCsrfToken(loginPage.body());
+
+        String loginBody = "username=admin&password=admin123"
+                + (loginCsrf != null ? "&_csrf=" + URLEncoder.encode(loginCsrf, StandardCharsets.UTF_8) : "");
+
+        HttpRequest loginPost = HttpRequest.newBuilder()
+                .uri(URI.create("http://localhost:" + serverPort + "/login"))
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .timeout(Duration.ofSeconds(10))
+                .POST(HttpRequest.BodyPublishers.ofString(loginBody))
+                .build();
+        appClient.send(loginPost, HttpResponse.BodyHandlers.ofString());
+
+        HttpRequest homeGet = HttpRequest.newBuilder()
+                .uri(URI.create("http://localhost:" + serverPort + "/"))
+                .timeout(Duration.ofSeconds(10))
+                .GET()
+                .build();
+        HttpResponse<String> homePage = appClient.send(homeGet, HttpResponse.BodyHandlers.ofString());
+        return extractCsrfToken(homePage.body());
+    }
+
+    private String extractCsrfToken(String html) {
+        if (html == null) {
+            return null;
+        }
+        String marker = "name=\"_csrf\" value=\"";
+        int idx = html.indexOf(marker);
+        if (idx < 0) {
+            return null;
+        }
+        int start = idx + marker.length();
+        int end = html.indexOf('"', start);
+        return end > start ? html.substring(start, end) : null;
     }
 
     private boolean evaluateExpectation(

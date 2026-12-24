@@ -57,10 +57,19 @@ class StockE2ETest {
         return "http://localhost:" + port + "/";
     }
 
+    private void loginAsAdmin() {
+        driver.get("http://localhost:" + port + "/login");
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.id("username")));
+        driver.findElement(By.id("username")).sendKeys("admin");
+        driver.findElement(By.id("password")).sendKeys("admin123");
+        driver.findElement(By.cssSelector("button[type='submit']")).click();
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.id("sourceWarehouse")));
+    }
+
     @Test
     @Order(1)
     void homePageDisplaysTitleAndSeededWarehouses() {
-        driver.get(baseUrl());
+        loginAsAdmin();
 
         wait.until(ExpectedConditions.titleContains("StockPilot"));
         assertThat(driver.getTitle()).isEqualTo("StockPilot - Akıllı Depo ve Stok Yönetim Sistemi");
@@ -76,7 +85,7 @@ class StockE2ETest {
     @Test
     @Order(2)
     void validStockTransferViaUiShowsSuccessAlertAndUpdatesStockTable() {
-        driver.get(baseUrl());
+        loginAsAdmin();
 
         wait.until(ExpectedConditions.presenceOfElementLocated(By.id("sourceWarehouse")));
 
@@ -104,7 +113,7 @@ class StockE2ETest {
     @Test
     @Order(3)
     void insufficientStockTransferViaUiShowsDangerAlert() {
-        driver.get(baseUrl());
+        loginAsAdmin();
 
         wait.until(ExpectedConditions.presenceOfElementLocated(By.id("sourceWarehouse")));
 
@@ -128,7 +137,7 @@ class StockE2ETest {
     @Test
     @Order(4)
     void stockOutViaUiDecreasesStockAndLogsOutMovement() {
-        driver.get(baseUrl());
+        loginAsAdmin();
 
         wait.until(ExpectedConditions.presenceOfElementLocated(By.id("outWarehouse")));
 
