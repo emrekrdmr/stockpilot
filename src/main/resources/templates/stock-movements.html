@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Stok Hareketleri')}"></head>
+<body>
+<div class="app-wrapper">
+    <nav th:replace="~{fragments/layout :: sidebar}"></nav>
+    <main class="main-content">
+        <div class="page-header">
+            <h1 id="page-title" class="h3 mb-0">Stok Hareketleri Geçmişi</h1>
+        </div>
+
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <div class="card p-3">
+            <table id="movements-table" class="table table-hover align-middle mb-0">
+                <thead>
+                <tr>
+                    <th>Tarih</th>
+                    <th>Ürün</th>
+                    <th>Depo</th>
+                    <th>Bölge</th>
+                    <th>Tip</th>
+                    <th>Miktar</th>
+                    <th>Referans</th>
+                    <th>Not</th>
+                    <th>Kullanıcı</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="m : ${movements}">
+                    <td class="small" th:text="${#temporals.format(m.createdAt, 'dd.MM.yyyy HH:mm')}"></td>
+                    <td class="fw-semibold" th:text="${m.product.sku + ' - ' + m.product.name}"></td>
+                    <td th:text="${m.warehouse.code}"></td>
+                    <td th:text="${m.zone.zoneCode}"></td>
+                    <td><span class="badge bg-secondary" th:text="${m.movementType}"></span></td>
+                    <td class="fw-bold" th:text="${m.quantity}"></td>
+                    <td class="small" th:text="${m.referenceType != null ? m.referenceType + ' #' + (m.referenceId != null ? m.referenceId : '') : '-'}"></td>
+                    <td th:text="${m.note}"></td>
+                    <td th:text="${m.createdBy.username}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

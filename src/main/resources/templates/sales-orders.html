@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Satış Siparişleri')}"></head>
+<body>
+<div class="app-wrapper">
+    <nav th:replace="~{fragments/layout :: sidebar}"></nav>
+    <main class="main-content">
+        <div class="page-header">
+            <h1 id="page-title" class="h3 mb-0">Satış Siparişleri</h1>
+        </div>
+
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <div class="card p-3 mb-4">
+            <h2 class="h6 fw-bold mb-3">Yeni Satış Siparişi Oluştur</h2>
+            <form th:action="@{/sales-orders}" method="post" id="so-create-form" class="row g-2 align-items-end">
+                <div class="col-md-2">
+                    <label for="customerId" class="form-label small">Müşteri</label>
+                    <select id="customerId" name="customerId" class="form-select form-select-sm" required>
+                        <option th:each="c : ${customers}" th:value="${c.id}" th:text="${c.name}"></option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label for="warehouseId" class="form-label small">Depo</label>
+                    <select id="warehouseId" name="warehouseId" class="form-select form-select-sm" required>
+                        <option th:each="w : ${warehouses}" th:value="${w.id}" th:text="${w.code + ' - ' + w.name}"></option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label for="zoneId" class="form-label small">Bölge</label>
+                    <select id="zoneId" name="zoneId" class="form-select form-select-sm" required>
+                        <option th:each="z : ${zones}" th:value="${z.id}" th:text="${z.warehouse.code + ' / ' + z.zoneCode}"></option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="productId" class="form-label small">Ürün</label>
+                    <select id="productId" name="productId" class="form-select form-select-sm" required>
+                        <option th:each="p : ${products}" th:value="${p.id}" th:text="${p.sku + ' - ' + p.name}"></option>
+                    </select>
+                </div>
+                <div class="col-md-1">
+                    <label for="quantity" class="form-label small">Miktar</label>
+                    <input type="number" id="quantity" name="quantity" class="form-control form-control-sm" min="1" value="1" required>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" id="so-submit-btn" class="btn btn-primary btn-sm w-100">Sipariş Oluştur</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card p-3">
+            <table id="sales-orders-table" class="table table-hover align-middle mb-0">
+                <thead>
+                <tr>
+                    <th>Sipariş No</th>
+                    <th>Müşteri</th>
+                    <th>Depo</th>
+                    <th>Tutar</th>
+                    <th>Durum</th>
+                    <th>Oluşturan</th>
+                    <th>Tarih</th>
+                    <th>İşlemler</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="so : ${orders}">
+                    <td class="fw-semibold" th:text="${so.soNumber}"></td>
+                    <td th:text="${so.customer.name}"></td>
+                    <td th:text="${so.warehouse.code}"></td>
+                    <td th:text="${so.totalAmount + ' ₺'}"></td>
+                    <td><span class="badge bg-info text-dark" th:text="${so.status}"></span></td>
+                    <td th:text="${so.createdBy.username}"></td>
+                    <td class="small" th:text="${#temporals.format(so.createdAt, 'dd.MM.yyyy HH:mm')}"></td>
+                    <td>
+                        <form th:if="${so.status.name() == 'DRAFT'}" sec:authorize="hasAnyRole('ADMIN', 'MANAGER')"
+                              th:action="@{/sales-orders/{id}/approve(id=${so.id})}" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-success btn-sm">Onayla</button>
+                        </form>
+                        <form th:if="${so.status.name() == 'DRAFT' || so.status.name() == 'APPROVED'}"
+                              sec:authorize="hasAnyRole('ADMIN', 'MANAGER')"
+                              th:action="@{/sales-orders/{id}/cancel(id=${so.id})}" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">İptal Et</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

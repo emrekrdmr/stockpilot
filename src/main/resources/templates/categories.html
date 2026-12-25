@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Kategoriler ve Ölçü Birimleri')}"></head>
+<body>
+<div class="app-wrapper">
+    <nav th:replace="~{fragments/layout :: sidebar}"></nav>
+    <main class="main-content">
+        <div class="page-header">
+            <h1 id="page-title" class="h3 mb-0">Kategoriler ve Ölçü Birimleri</h1>
+        </div>
+
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <div class="row g-4">
+            <div class="col-lg-7">
+                <div class="card p-3 mb-3">
+                    <h2 class="h6 fw-bold mb-3">Yeni Kategori Ekle</h2>
+                    <form th:action="@{/categories}" method="post" id="category-form" class="row g-2 align-items-end">
+                        <div class="col-md-3">
+                            <label for="catCode" class="form-label small">Kod</label>
+                            <input type="text" id="catCode" name="code" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="catName" class="form-label small">Kategori Adı</label>
+                            <input type="text" id="catName" name="name" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="catDesc" class="form-label small">Açıklama</label>
+                            <input type="text" id="catDesc" name="description" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-2">
+                            <button type="submit" id="category-submit-btn" class="btn btn-primary btn-sm w-100">Ekle</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="card p-3">
+                    <table id="categories-table" class="table table-hover align-middle mb-0">
+                        <thead>
+                        <tr><th>Kod</th><th>Ad</th><th>Açıklama</th></tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="c : ${categories}">
+                            <td class="fw-semibold" th:text="${c.code}"></td>
+                            <td th:text="${c.name}"></td>
+                            <td th:text="${c.description}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+                <div class="card p-3 mb-3">
+                    <h2 class="h6 fw-bold mb-3">Yeni Ölçü Birimi Ekle</h2>
+                    <form th:action="@{/categories/units}" method="post" id="unit-form" class="row g-2 align-items-end">
+                        <div class="col-md-4">
+                            <label for="unitCode" class="form-label small">Kod</label>
+                            <input type="text" id="unitCode" name="code" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-5">
+                            <label for="unitName" class="form-label small">Birim Adı</label>
+                            <input type="text" id="unitName" name="name" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" id="unit-submit-btn" class="btn btn-primary btn-sm w-100">Ekle</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="card p-3">
+                    <table id="units-table" class="table table-hover align-middle mb-0">
+                        <thead>
+                        <tr><th>Kod</th><th>Birim Adı</th></tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="u : ${units}">
+                            <td class="fw-semibold" th:text="${u.code}"></td>
+                            <td th:text="${u.name}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

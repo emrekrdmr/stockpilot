@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Ürün Formu')}"></head>
+<body>
+<div class="app-wrapper">
+    <nav th:replace="~{fragments/layout :: sidebar}"></nav>
+    <main class="main-content">
+        <div class="page-header">
+            <h1 id="page-title" class="h3 mb-0" th:text="${product.id != null} ? 'Ürünü Düzenle' : 'Yeni Ürün Ekle'">Ürün Formu</h1>
+            <a th:href="@{/products}" class="btn btn-outline-secondary btn-sm">Listeye Dön</a>
+        </div>
+
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <div class="card p-4" style="max-width: 720px;">
+            <form th:action="@{/products/save}" method="post" id="product-form">
+                <input type="hidden" name="id" th:value="${product.id}">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label for="sku" class="form-label">SKU Kodu</label>
+                        <input type="text" id="sku" name="sku" class="form-control" th:value="${product.sku}" required>
+                    </div>
+                    <div class="col-md-8">
+                        <label for="name" class="form-label">Ürün Adı</label>
+                        <input type="text" id="name" name="name" class="form-control" th:value="${product.name}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="categoryId" class="form-label">Kategori</label>
+                        <select id="categoryId" name="categoryId" class="form-select" required>
+                            <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"
+                                    th:selected="${product.category != null && product.category.id == c.id}"></option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="unitId" class="form-label">Ölçü Birimi</label>
+                        <select id="unitId" name="unitId" class="form-select" required>
+                            <option th:each="u : ${units}" th:value="${u.id}" th:text="${u.code + ' - ' + u.name}"
+                                    th:selected="${product.unit != null && product.unit.id == u.id}"></option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="unitCost" class="form-label">Birim Maliyet (₺)</label>
+                        <input type="number" step="0.01" id="unitCost" name="unitCost" class="form-control"
+                               th:value="${product.unitCost}" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="salePrice" class="form-label">Satış Fiyatı (₺)</label>
+                        <input type="number" step="0.01" id="salePrice" name="salePrice" class="form-control"
+                               th:value="${product.salePrice}" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="minStockLevel" class="form-label">Kritik Stok Seviyesi</label>
+                        <input type="number" id="minStockLevel" name="minStockLevel" class="form-control"
+                               th:value="${product.minStockLevel}" min="0" required>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <button type="submit" id="product-submit-btn" class="btn btn-primary">Kaydet</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

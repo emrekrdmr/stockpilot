@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Ürün Kataloğu')}"></head>
+<body>
+<div class="app-wrapper">
+    <nav th:replace="~{fragments/layout :: sidebar}"></nav>
+    <main class="main-content">
+        <div class="page-header">
+            <h1 id="page-title" class="h3 mb-0">Ürün Kataloğu</h1>
+            <a th:href="@{/products/form}" id="new-product-btn" class="btn btn-primary btn-sm">
+                <i class="bi bi-plus-lg me-1"></i>Yeni Ürün Ekle
+            </a>
+        </div>
+
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <div class="card p-3">
+            <table id="products-table" class="table table-hover align-middle mb-0">
+                <thead>
+                <tr>
+                    <th>SKU</th>
+                    <th>Ürün Adı</th>
+                    <th>Kategori</th>
+                    <th>Birim</th>
+                    <th>Maliyet</th>
+                    <th>Satış Fiyatı</th>
+                    <th>Min. Stok</th>
+                    <th>Durum</th>
+                    <th>İşlemler</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="p : ${products}">
+                    <td class="fw-semibold" th:text="${p.sku}"></td>
+                    <td th:text="${p.name}"></td>
+                    <td th:text="${p.category.name}"></td>
+                    <td th:text="${p.unit.code}"></td>
+                    <td th:text="${p.unitCost + ' ₺'}"></td>
+                    <td th:text="${p.salePrice + ' ₺'}"></td>
+                    <td th:text="${p.minStockLevel}"></td>
+                    <td>
+                        <span th:classappend="${p.active} ? 'bg-success' : 'bg-secondary'" class="badge"
+                              th:text="${p.active} ? 'Aktif' : 'Pasif'"></span>
+                    </td>
+                    <td>
+                        <a th:href="@{/products/form/{id}(id=${p.id})}" class="btn btn-outline-primary btn-sm">Düzenle</a>
+                        <form th:action="@{/products/{id}/toggle(id=${p.id})}" method="post" class="d-inline">
+                            <input type="hidden" name="active" th:value="${!p.active}">
+                            <button type="submit" class="btn btn-sm"
+                                    th:classappend="${p.active} ? 'btn-outline-danger' : 'btn-outline-success'"
+                                    th:text="${p.active} ? 'Pasife Al' : 'Aktifleştir'"></button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Yeni Satın Alma Siparişi')}"></head>
+<body>
+<div class="app-wrapper">
+    <nav th:replace="~{fragments/layout :: sidebar}"></nav>
+    <main class="main-content">
+        <div class="page-header">
+            <h1 id="page-title" class="h3 mb-0">Yeni Satın Alma Siparişi</h1>
+            <a th:href="@{/purchase-orders}" class="btn btn-outline-secondary btn-sm">Listeye Dön</a>
+        </div>
+
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <div class="card p-4" style="max-width: 720px;">
+            <form th:action="@{/purchase-orders}" method="post" id="po-create-form">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="supplierId" class="form-label">Tedarikçi</label>
+                        <select id="supplierId" name="supplierId" class="form-select" required>
+                            <option th:each="s : ${suppliers}" th:value="${s.id}" th:text="${s.name}"></option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="warehouseId" class="form-label">Hedef Depo</label>
+                        <select id="warehouseId" name="warehouseId" class="form-select" required>
+                            <option th:each="w : ${warehouses}" th:value="${w.id}" th:text="${w.code + ' - ' + w.name}"></option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="zoneId" class="form-label">Hedef Bölge</label>
+                        <select id="zoneId" name="zoneId" class="form-select" required>
+                            <option th:each="z : ${zones}" th:value="${z.id}"
+                                    th:text="${z.warehouse.code + ' / ' + z.zoneCode}"></option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="productId" class="form-label">Ürün</label>
+                        <select id="productId" name="productId" class="form-select" required>
+                            <option th:each="p : ${products}" th:value="${p.id}" th:text="${p.sku + ' - ' + p.name}"></option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="quantity" class="form-label">Sipariş Miktarı</label>
+                        <input type="number" id="quantity" name="quantity" class="form-control" min="1" value="10" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="unitPrice" class="form-label">Birim Fiyat (Opsiyonel - Boşsa Ürün Maliyeti)</label>
+                        <input type="number" step="0.01" id="unitPrice" name="unitPrice" class="form-control">
+                    </div>
+                    <div class="col-12 mt-3">
+                        <button type="submit" id="po-submit-btn" class="btn btn-primary">Siparişi Oluştur (DRAFT)</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Tedarikçiler')}"></head>
+<body>
+<div class="app-wrapper">
+    <nav th:replace="~{fragments/layout :: sidebar}"></nav>
+    <main class="main-content">
+        <div class="page-header">
+            <h1 id="page-title" class="h3 mb-0">Tedarikçiler</h1>
+        </div>
+
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <div class="card p-3 mb-4">
+            <h2 class="h6 fw-bold mb-3">Yeni Tedarikçi Ekle</h2>
+            <form th:action="@{/suppliers}" method="post" id="supplier-form" class="row g-2 align-items-end">
+                <div class="col-md-2">
+                    <label for="taxNo" class="form-label small">Vergi No</label>
+                    <input type="text" id="taxNo" name="taxNo" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-md-3">
+                    <label for="name" class="form-label small">Firma Adı</label>
+                    <input type="text" id="name" name="name" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-md-2">
+                    <label for="contactPerson" class="form-label small">Yetkili Kişi</label>
+                    <input type="text" id="contactPerson" name="contactPerson" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
+                    <label for="phone" class="form-label small">Telefon</label>
+                    <input type="text" id="phone" name="phone" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
+                    <label for="email" class="form-label small">E-posta</label>
+                    <input type="email" id="email" name="email" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-1">
+                    <button type="submit" id="supplier-submit-btn" class="btn btn-primary btn-sm w-100">Ekle</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card p-3">
+            <table id="suppliers-table" class="table table-hover align-middle mb-0">
+                <thead>
+                <tr>
+                    <th>Vergi No</th><th>Firma Adı</th><th>Yetkili</th><th>Telefon</th><th>E-posta</th><th>Durum</th><th>İşlem</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="s : ${suppliers}">
+                    <td th:text="${s.taxNo}"></td>
+                    <td class="fw-semibold" th:text="${s.name}"></td>
+                    <td th:text="${s.contactPerson}"></td>
+                    <td th:text="${s.phone}"></td>
+                    <td th:text="${s.email}"></td>
+                    <td>
+                        <span th:classappend="${s.active} ? 'bg-success' : 'bg-secondary'" class="badge"
+                              th:text="${s.active} ? 'Aktif' : 'Pasif'"></span>
+                    </td>
+                    <td>
+                        <form th:action="@{/suppliers/{id}/toggle(id=${s.id})}" method="post" class="d-inline">
+                            <input type="hidden" name="active" th:value="${!s.active}">
+                            <button type="submit" class="btn btn-sm"
+                                    th:classappend="${s.active} ? 'btn-outline-danger' : 'btn-outline-success'"
+                                    th:text="${s.active} ? 'Pasife Al' : 'Aktifleştir'"></button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

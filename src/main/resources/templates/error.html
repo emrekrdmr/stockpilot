@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Hata')}"></head>
+<body>
+<div class="app-wrapper">
+    <nav th:replace="~{fragments/layout :: sidebar}"></nav>
+    <main class="main-content">
+        <div class="card p-4 mt-4">
+            <h1 id="page-title" class="h3 text-danger mb-3" th:text="${errorTitle} ?: 'Hata'">Hata</h1>
+            <p id="error-alert" class="mb-4" th:text="${errorMessage} ?: 'Bir hata oluştu.'"></p>
+            <div>
+                <a th:href="@{/dashboard}" class="btn btn-primary">Kontrol Paneline Dön</a>
+            </div>
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

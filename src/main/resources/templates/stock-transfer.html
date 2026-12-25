@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Stok Hareketi ve Transfer')}"></head>
+<body>
+<div class="app-wrapper">
+    <nav th:replace="~{fragments/layout :: sidebar}"></nav>
+    <main class="main-content">
+        <div class="page-header">
+            <h1 id="page-title" class="h3 mb-0">Stok Hareketi ve Depolar Arası Transfer</h1>
+        </div>
+
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <div class="card p-4">
+                    <h2 class="h5 fw-bold mb-3">Manuel Stok Hareketi</h2>
+                    <form th:action="@{/stocks/movement}" method="post" id="manual-movement-form">
+                        <div class="mb-3">
+                            <label for="movProductId" class="form-label">Ürün</label>
+                            <select id="movProductId" name="productId" class="form-select" required>
+                                <option th:each="p : ${products}" th:value="${p.id}" th:text="${p.sku + ' - ' + p.name}"></option>
+                            </select>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
+                                <label for="movWarehouseId" class="form-label">Depo</label>
+                                <select id="movWarehouseId" name="warehouseId" class="form-select" required>
+                                    <option th:each="w : ${warehouses}" th:value="${w.id}" th:text="${w.code + ' - ' + w.name}"></option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="movZoneId" class="form-label">Raf / Bölge</label>
+                                <select id="movZoneId" name="zoneId" class="form-select" required>
+                                    <option th:each="z : ${zones}" th:value="${z.id}"
+                                            th:text="${z.warehouse.code + ' / ' + z.zoneCode + ' (' + z.zoneType + ')'}"></option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
+                                <label for="movementType" class="form-label">Hareket Tipi</label>
+                                <select id="movementType" name="movementType" class="form-select" required>
+                                    <option value="IN">IN (Stok Girişi)</option>
+                                    <option value="OUT">OUT (Stok Çıkışı)</option>
+                                    <option sec:authorize="hasAnyRole('ADMIN', 'MANAGER')" value="ADJUSTMENT">ADJUSTMENT (Sayım Düzeltme)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="movQuantity" class="form-label">Miktar</label>
+                                <input type="number" id="movQuantity" name="quantity" class="form-control" required value="1">
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="movNote" class="form-label">Açıklama / Not</label>
+                            <input type="text" id="movNote" name="note" class="form-control" placeholder="İşlem açıklaması">
+                        </div>
+                        <button type="submit" id="movement-submit-btn" class="btn btn-primary w-100">Hareketi Kaydet</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="card p-4">
+                    <h2 class="h5 fw-bold mb-3">Depolar / Bölgeler Arası Atomik Transfer</h2>
+                    <form th:action="@{/stocks/transfer}" method="post" id="stock-transfer-form">
+                        <div class="mb-3">
+                            <label for="trProductId" class="form-label">Ürün</label>
+                            <select id="trProductId" name="productId" class="form-select" required>
+                                <option th:each="p : ${products}" th:value="${p.id}" th:text="${p.sku + ' - ' + p.name}"></option>
+                            </select>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
+                                <label for="sourceWarehouseId" class="form-label">Kaynak Depo</label>
+                                <select id="sourceWarehouseId" name="sourceWarehouseId" class="form-select" required>
+                                    <option th:each="w : ${warehouses}" th:value="${w.id}" th:text="${w.code + ' - ' + w.name}"></option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="sourceZoneId" class="form-label">Kaynak Bölge</label>
+                                <select id="sourceZoneId" name="sourceZoneId" class="form-select" required>
+                                    <option th:each="z : ${zones}" th:value="${z.id}"
+                                            th:text="${z.warehouse.code + ' / ' + z.zoneCode}"></option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
+                                <label for="targetWarehouseId" class="form-label">Hedef Depo</label>
+                                <select id="targetWarehouseId" name="targetWarehouseId" class="form-select" required>
+                                    <option th:each="w : ${warehouses}" th:value="${w.id}" th:text="${w.code + ' - ' + w.name}"></option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="targetZoneId" class="form-label">Hedef Bölge</label>
+                                <select id="targetZoneId" name="targetZoneId" class="form-select" required>
+                                    <option th:each="z : ${zones}" th:value="${z.id}"
+                                            th:text="${z.warehouse.code + ' / ' + z.zoneCode}"></option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-4">
+                                <label for="trQuantity" class="form-label">Transfer Miktarı</label>
+                                <input type="number" id="trQuantity" name="quantity" class="form-control" min="1" required value="1">
+                            </div>
+                            <div class="col-md-8">
+                                <label for="trNote" class="form-label">Transfer Notu</label>
+                                <input type="text" id="trNote" name="note" class="form-control" placeholder="Örn: Şube takviyesi">
+                            </div>
+                        </div>
+                        <button type="submit" id="transfer-submit-btn" class="btn btn-success w-100">Transferi Gerçekleştir</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Satın Alma Siparişleri')}"></head>
+<body>
+<div class="app-wrapper">
+    <nav th:replace="~{fragments/layout :: sidebar}"></nav>
+    <main class="main-content">
+        <div class="page-header">
+            <h1 id="page-title" class="h3 mb-0">Satın Alma Siparişleri</h1>
+            <a th:href="@{/purchase-orders/new}" id="new-po-btn" class="btn btn-primary btn-sm">
+                <i class="bi bi-plus-lg me-1"></i>Yeni Satın Alma Siparişi
+            </a>
+        </div>
+
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <div class="card p-3">
+            <table id="purchase-orders-table" class="table table-hover align-middle mb-0">
+                <thead>
+                <tr>
+                    <th>Sipariş No</th>
+                    <th>Tedarikçi</th>
+                    <th>Depo</th>
+                    <th>Toplam Tutar</th>
+                    <th>Durum</th>
+                    <th>Oluşturan</th>
+                    <th>Tarih</th>
+                    <th>İşlemler</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="po : ${orders}">
+                    <td class="fw-semibold" th:text="${po.poNumber}"></td>
+                    <td th:text="${po.supplier.name}"></td>
+                    <td th:text="${po.warehouse.code}"></td>
+                    <td th:text="${po.totalAmount + ' ₺'}"></td>
+                    <td><span class="badge bg-info text-dark" th:text="${po.status}"></span></td>
+                    <td th:text="${po.createdBy.username}"></td>
+                    <td class="small" th:text="${#temporals.format(po.createdAt, 'dd.MM.yyyy HH:mm')}"></td>
+                    <td>
+                        <form th:if="${po.status.name() == 'DRAFT'}" sec:authorize="hasAnyRole('ADMIN', 'MANAGER')"
+                              th:action="@{/purchase-orders/{id}/approve(id=${po.id})}" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-success btn-sm">Onayla</button>
+                        </form>
+                        <form th:if="${po.status.name() == 'APPROVED'}"
+                              th:action="@{/purchase-orders/{id}/receive(id=${po.id})}" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-primary btn-sm">Mal Kabulü Yap</button>
+                        </form>
+                        <form th:if="${po.status.name() == 'DRAFT' || po.status.name() == 'APPROVED'}"
+                              sec:authorize="hasAnyRole('ADMIN', 'MANAGER')"
+                              th:action="@{/purchase-orders/{id}/cancel(id=${po.id})}" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">İptal Et</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

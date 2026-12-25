@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Müşteriler')}"></head>
+<body>
+<div class="app-wrapper">
+    <nav th:replace="~{fragments/layout :: sidebar}"></nav>
+    <main class="main-content">
+        <div class="page-header">
+            <h1 id="page-title" class="h3 mb-0">Müşteriler</h1>
+        </div>
+
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <div class="card p-3 mb-4">
+            <h2 class="h6 fw-bold mb-3">Yeni Müşteri Ekle</h2>
+            <form th:action="@{/customers}" method="post" id="customer-form" class="row g-2 align-items-end">
+                <div class="col-md-2">
+                    <label for="taxNo" class="form-label small">Vergi No</label>
+                    <input type="text" id="taxNo" name="taxNo" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-md-2">
+                    <label for="name" class="form-label small">Firma Adı</label>
+                    <input type="text" id="name" name="name" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-md-2">
+                    <label for="contactPerson" class="form-label small">Yetkili</label>
+                    <input type="text" id="contactPerson" name="contactPerson" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
+                    <label for="phone" class="form-label small">Telefon</label>
+                    <input type="text" id="phone" name="phone" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-1">
+                    <label for="city" class="form-label small">Şehir</label>
+                    <input type="text" id="city" name="city" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
+                    <label for="email" class="form-label small">E-posta</label>
+                    <input type="email" id="email" name="email" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-1">
+                    <button type="submit" id="customer-submit-btn" class="btn btn-primary btn-sm w-100">Ekle</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card p-3">
+            <table id="customers-table" class="table table-hover align-middle mb-0">
+                <thead>
+                <tr>
+                    <th>Vergi No</th><th>Firma Adı</th><th>Yetkili</th><th>Telefon</th><th>Şehir</th><th>Durum</th><th>İşlem</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="c : ${customers}">
+                    <td th:text="${c.taxNo}"></td>
+                    <td class="fw-semibold" th:text="${c.name}"></td>
+                    <td th:text="${c.contactPerson}"></td>
+                    <td th:text="${c.phone}"></td>
+                    <td th:text="${c.city}"></td>
+                    <td>
+                        <span th:classappend="${c.active} ? 'bg-success' : 'bg-secondary'" class="badge"
+                              th:text="${c.active} ? 'Aktif' : 'Pasif'"></span>
+                    </td>
+                    <td>
+                        <form th:action="@{/customers/{id}/toggle(id=${c.id})}" method="post" class="d-inline">
+                            <input type="hidden" name="active" th:value="${!c.active}">
+                            <button type="submit" class="btn btn-sm"
+                                    th:classappend="${c.active} ? 'btn-outline-danger' : 'btn-outline-success'"
+                                    th:text="${c.active} ? 'Pasife Al' : 'Aktifleştir'"></button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Stok Bakiyeleri')}"></head>
+<body>
+<div class="app-wrapper">
+    <nav th:replace="~{fragments/layout :: sidebar}"></nav>
+    <main class="main-content">
+        <div class="page-header">
+            <h1 id="page-title" class="h3 mb-0">Stok Bakiyeleri</h1>
+            <a th:href="@{/stocks/transfer}" id="go-transfer-btn" class="btn btn-primary btn-sm">
+                <i class="bi bi-arrow-left-right me-1"></i>Stok Hareketi / Transfer
+            </a>
+        </div>
+
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <div class="card p-3">
+            <table id="stocks-table" class="table table-hover align-middle mb-0">
+                <thead>
+                <tr>
+                    <th>SKU</th>
+                    <th>Ürün Adı</th>
+                    <th>Depo</th>
+                    <th>Bölge</th>
+                    <th>Fiziksel Stok</th>
+                    <th>Rezerve Stok</th>
+                    <th>Kullanılabilir Stok</th>
+                    <th>Min. Seviye</th>
+                    <th>Son Güncelleme</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="b : ${balances}"
+                    th:classappend="${b.availableQuantity <= b.product.minStockLevel} ? 'table-danger' : ''">
+                    <td class="fw-semibold" th:text="${b.product.sku}"></td>
+                    <td th:text="${b.product.name}"></td>
+                    <td th:text="${b.warehouse.code + ' - ' + b.warehouse.name}"></td>
+                    <td th:text="${b.zone.zoneCode}"></td>
+                    <td class="fw-bold" th:text="${b.quantity}"></td>
+                    <td class="text-warning fw-semibold" th:text="${b.reservedQuantity}"></td>
+                    <td class="fw-bold text-primary" th:text="${b.availableQuantity}"></td>
+                    <td th:text="${b.product.minStockLevel}"></td>
+                    <td class="small" th:text="${#temporals.format(b.updatedAt, 'dd.MM.yyyy HH:mm')}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

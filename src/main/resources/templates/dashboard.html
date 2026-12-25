@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Kontrol Paneli')}"></head>
+<body>
+<div class="app-wrapper">
+    <nav th:replace="~{fragments/layout :: sidebar}"></nav>
+    <main class="main-content">
+        <div class="page-header">
+            <h1 id="page-title" class="h3 mb-0">Kontrol Paneli</h1>
+        </div>
+
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-3 col-sm-6">
+                <div class="card p-3">
+                    <div class="text-muted small">Toplam Aktif Ürün</div>
+                    <div id="kpi-total-products" class="h3 fw-bold text-primary mb-0" th:text="${summary.totalProducts()}">0</div>
+                </div>
+            </div>
+            <div class="col-md-3 col-sm-6">
+                <div class="card p-3">
+                    <div class="text-muted small">Kritik Stoktaki Ürünler</div>
+                    <div id="kpi-low-stock" class="h3 fw-bold text-danger mb-0" th:text="${summary.lowStockProducts().size()}">0</div>
+                </div>
+            </div>
+            <div class="col-md-3 col-sm-6">
+                <div class="card p-3">
+                    <div class="text-muted small">Açık Siparişler (PO / SO)</div>
+                    <div id="kpi-open-orders" class="h3 fw-bold text-warning mb-0"
+                         th:text="${summary.openPurchaseOrdersCount()} + ' / ' + ${summary.openSalesOrdersCount()}">0 / 0</div>
+                </div>
+            </div>
+            <div class="col-md-3 col-sm-6">
+                <div class="card p-3">
+                    <div class="text-muted small">Aktif Sevkiyatlar</div>
+                    <div id="kpi-active-shipments" class="h3 fw-bold text-success mb-0" th:text="${summary.activeShipmentsCount()}">0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="card p-3">
+                    <h2 class="h6 fw-bold mb-3 text-danger"><i class="bi bi-exclamation-triangle me-1"></i>Kritik Stok Uyarıları</h2>
+                    <table id="low-stock-table" class="table table-sm table-hover mb-0">
+                        <thead>
+                        <tr>
+                            <th>SKU</th>
+                            <th>Ürün Adı</th>
+                            <th>Min. Seviye</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(summary.lowStockProducts())}">
+                            <td colspan="3" class="text-muted text-center">Kritik seviyede ürün bulunmuyor.</td>
+                        </tr>
+                        <tr th:each="p : ${summary.lowStockProducts()}" class="table-danger">
+                            <td th:text="${p.sku}">SKU</td>
+                            <td th:text="${p.name}">Ürün</td>
+                            <td th:text="${p.minStockLevel}">0</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="card p-3">
+                    <h2 class="h6 fw-bold mb-3"><i class="bi bi-clock-history me-1"></i>Son 10 Stok Hareketi</h2>
+                    <table id="recent-movements-table" class="table table-sm table-hover mb-0">
+                        <thead>
+                        <tr>
+                            <th>Tarih</th>
+                            <th>Ürün</th>
+                            <th>Depo / Bölge</th>
+                            <th>Tip</th>
+                            <th>Miktar</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="m : ${summary.recentMovements()}">
+                            <td class="small" th:text="${#temporals.format(m.createdAt, 'dd.MM.yyyy HH:mm')}"></td>
+                            <td th:text="${m.product.sku + ' - ' + m.product.name}"></td>
+                            <td th:text="${m.warehouse.code + ' / ' + m.zone.zoneCode}"></td>
+                            <td><span class="badge bg-secondary" th:text="${m.movementType}"></span></td>
+                            <td class="fw-semibold" th:text="${m.quantity}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>
