@@ -100,6 +100,20 @@ class PurchaseOrderServiceUnitTest {
     }
 
     @Test
+    void createPurchaseOrder_throwsWhenUnitPriceIsNegative() {
+        when(supplierRepository.findById(1L)).thenReturn(Optional.of(supplier));
+        when(warehouseRepository.findById(1L)).thenReturn(Optional.of(warehouse));
+        when(userRepository.findByUsername("manager")).thenReturn(Optional.of(actor));
+        when(productRepository.findById(100L)).thenReturn(Optional.of(product));
+        when(storageZoneRepository.findById(10L)).thenReturn(Optional.of(zone));
+
+        assertThatThrownBy(() -> purchaseOrderService.createPurchaseOrder(
+                1L, 1L, List.of(new OrderItemRequest(100L, 10L, 2, new BigDecimal("-10.00"))), "manager"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("negatif");
+    }
+
+    @Test
     void approvePurchaseOrder_transitionsDraftToApprovedAndSetsApprover() {
         PurchaseOrder po = new PurchaseOrder();
         po.setId(1L);

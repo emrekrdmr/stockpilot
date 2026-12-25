@@ -12,6 +12,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -37,8 +38,13 @@ class StockPilotFullE2ETest {
                 "--no-sandbox",
                 "--disable-dev-shm-usage",
                 "--disable-gpu",
-                "--window-size=1920,1080"
+                "--window-size=1920,1080",
+                "--incognito"
         );
+        options.setExperimentalOption("prefs", Map.of(
+                "credentials_enable_service", false,
+                "profile.password_manager_enabled", false
+        ));
         driver = new ChromeDriver(options);
         wait = new WebDriverWait(driver, Duration.ofSeconds(10));
     }
@@ -51,8 +57,13 @@ class StockPilotFullE2ETest {
     }
 
     private void safeClick(WebElement el) {
-        wait.until(ExpectedConditions.elementToBeClickable(el));
-        ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'}); arguments[0].click();", el);
+        ((JavascriptExecutor) driver).executeScript(
+                "arguments[0].scrollIntoView({block: 'center', behavior: 'instant'});", el);
+        try {
+            wait.until(ExpectedConditions.elementToBeClickable(el)).click();
+        } catch (ElementClickInterceptedException ex) {
+            ((JavascriptExecutor) driver).executeScript("arguments[0].click();", el);
+        }
     }
 
     private void safeClick(By locator) {
@@ -87,17 +98,27 @@ class StockPilotFullE2ETest {
     }
 
     private void loginAs(String username, String password) {
-        driver.get(baseUrl() + "/login");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("username"))).clear();
-        driver.findElement(By.id("username")).sendKeys(username);
-        driver.findElement(By.id("password")).clear();
-        driver.findElement(By.id("password")).sendKeys(password);
+        if (!driver.getCurrentUrl().contains("/login")) {
+            driver.get(baseUrl() + "/login");
+        }
+        WebElement userEl = wait.until(ExpectedConditions.elementToBeClickable(By.id("username")));
+        userEl.clear();
+        userEl.sendKeys(username);
+        WebElement passEl = wait.until(ExpectedConditions.elementToBeClickable(By.id("password")));
+        passEl.clear();
+        passEl.sendKeys(password);
+        if (!username.equals(userEl.getAttribute("value")) || !password.equals(passEl.getAttribute("value"))) {
+            userEl.clear();
+            userEl.sendKeys(username);
+            passEl.clear();
+            passEl.sendKeys(password);
+        }
         driver.findElement(By.id("login-form")).submit();
         try {
             wait.until(ExpectedConditions.presenceOfElementLocated(By.id("logout-btn")));
         } catch (TimeoutException e) {
             throw new AssertionError("Login failed for " + username + ". Current URL=" + driver.getCurrentUrl()
-                    + ", title=" + driver.getTitle(), e);
+                    + ", title=" + driver.getTitle() + ", body=" + driver.findElement(By.tagName("body")).getText(), e);
         }
     }
 
@@ -105,8 +126,6 @@ class StockPilotFullE2ETest {
         wait.until(ExpectedConditions.presenceOfElementLocated(By.id("logout-btn"))).submit();
         wait.until(ExpectedConditions.urlContains("/login?logout"));
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("login-form")));
-        driver.quit();
-        setUp();
     }
 
     private void selectByPartialText(By selectLocator, String partialText) {

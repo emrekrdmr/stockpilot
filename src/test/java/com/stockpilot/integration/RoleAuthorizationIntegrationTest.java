@@ -111,6 +111,25 @@ class RoleAuthorizationIntegrationTest {
 
     @Test
     @WithMockUser(username = "staff", roles = {"STAFF"})
+    void staffCannotForgeReturnOrTransferMovementTypeOrAccessH2Console() throws Exception {
+        Warehouse wh = warehouseRepository.findByCode("WH-IST").orElseThrow();
+        StorageZone zone = storageZoneRepository.findByWarehouseId(wh.getId()).get(0);
+        Product product = productRepository.findAll().get(0);
+
+        mockMvc.perform(post("/stocks/movement")
+                        .with(csrf())
+                        .param("productId", product.getId().toString())
+                        .param("warehouseId", wh.getId().toString())
+                        .param("zoneId", zone.getId().toString())
+                        .param("movementType", "RETURN")
+                        .param("quantity", "5"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/h2-console/")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "staff", roles = {"STAFF"})
     void staffCannotPerformStockAdjustment() throws Exception {
         Warehouse wh = warehouseRepository.findByCode("WH-IST").orElseThrow();
         StorageZone zone = storageZoneRepository.findByWarehouseId(wh.getId()).get(0);

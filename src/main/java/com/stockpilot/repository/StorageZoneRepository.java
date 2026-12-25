@@ -17,6 +17,7 @@ public interface StorageZoneRepository extends JpaRepository<StorageZone, Long> 
 
     List<StorageZone> findByWarehouseIdAndActiveTrue(Long warehouseId);
 
+    @EntityGraph(attributePaths = {"warehouse"})
     List<StorageZone> findByActiveTrue();
 
     Optional<StorageZone> findByWarehouseIdAndZoneCode(Long warehouseId, String zoneCode);

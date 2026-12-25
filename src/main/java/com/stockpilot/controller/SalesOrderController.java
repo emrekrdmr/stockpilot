@@ -26,7 +26,7 @@ public class SalesOrderController {
         model.addAttribute("orders", salesOrderService.findAll());
         model.addAttribute("customers", masterDataService.findActiveCustomers());
         model.addAttribute("warehouses", masterDataService.findActiveWarehouses());
-        model.addAttribute("zones", masterDataService.findAllZones());
+        model.addAttribute("zones", masterDataService.findActiveZones());
         model.addAttribute("products", masterDataService.findActiveProducts());
         return "sales-orders";
     }

@@ -8,9 +8,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
@@ -65,10 +70,38 @@ class DataInitializationAndH2IntegrationTest {
     }
 
     @Test
-    void h2ConsoleIsAccessibleAnonymouslyWithSameOriginFrameOptions() {
-        ResponseEntity<String> response = restTemplate.getForEntity("/h2-console/", String.class);
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getHeaders().getFirst("X-Frame-Options")).isEqualToIgnoringCase("SAMEORIGIN");
+    void h2ConsoleRequiresAdminAndHasSameOriginFrameOptions() throws Exception {
+        mockMvc.perform(get("/h2-console/"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/login"));
+
+        ResponseEntity<String> loginPage = restTemplate.getForEntity("/login", String.class);
+        List<String> initialCookies = loginPage.getHeaders().get(HttpHeaders.SET_COOKIE);
+        Matcher csrfMatcher = Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"").matcher(loginPage.getBody());
+        assertThat(csrfMatcher.find()).isTrue();
+
+        HttpHeaders loginHeaders = new HttpHeaders();
+        loginHeaders.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+        if (initialCookies != null) {
+            initialCookies.forEach(c -> loginHeaders.add(HttpHeaders.COOKIE, c.split(";", 2)[0]));
+        }
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("username", "admin");
+        form.add("password", "admin123");
+        form.add("_csrf", csrfMatcher.group(1));
+
+        ResponseEntity<String> loginResp = restTemplate.postForEntity(
+                "/login", new HttpEntity<>(form, loginHeaders), String.class);
+        List<String> authCookies = loginResp.getHeaders().get(HttpHeaders.SET_COOKIE);
+        assertThat(authCookies).isNotNull();
+
+        HttpHeaders h2Headers = new HttpHeaders();
+        authCookies.forEach(c -> h2Headers.add(HttpHeaders.COOKIE, c.split(";", 2)[0]));
+
+        ResponseEntity<String> h2Response = restTemplate.exchange(
+                "/h2-console/", HttpMethod.GET, new HttpEntity<>(h2Headers), String.class);
+        assertThat(h2Response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(h2Response.getHeaders().getFirst("X-Frame-Options")).isEqualToIgnoringCase("SAMEORIGIN");
     }
 
     @Test

@@ -83,6 +83,9 @@ public class PurchaseOrderService {
             }
 
             BigDecimal unitPrice = req.unitPrice() != null ? req.unitPrice() : product.getUnitCost();
+            if (unitPrice == null || unitPrice.compareTo(BigDecimal.ZERO) < 0) {
+                throw new BusinessRuleException("Birim fiyat negatif olamaz.");
+            }
             PurchaseOrderItem item = new PurchaseOrderItem();
             item.setPurchaseOrder(po);
             item.setProduct(product);

@@ -32,7 +32,7 @@ public class PurchaseOrderController {
     public String newPurchaseOrderForm(Model model) {
         model.addAttribute("suppliers", masterDataService.findActiveSuppliers());
         model.addAttribute("warehouses", masterDataService.findActiveWarehouses());
-        model.addAttribute("zones", masterDataService.findAllZones());
+        model.addAttribute("zones", masterDataService.findActiveZones());
         model.addAttribute("products", masterDataService.findActiveProducts());
         return "purchase-order-new";
     }

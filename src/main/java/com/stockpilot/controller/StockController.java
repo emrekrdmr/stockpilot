@@ -32,7 +32,7 @@ public class StockController {
     public String transferPage(Model model) {
         model.addAttribute("products", masterDataService.findActiveProducts());
         model.addAttribute("warehouses", masterDataService.findActiveWarehouses());
-        model.addAttribute("zones", masterDataService.findAllZones());
+        model.addAttribute("zones", masterDataService.findActiveZones());
         return "stock-transfer";
     }
 
@@ -47,6 +47,11 @@ public class StockController {
                                  RedirectAttributes redirectAttributes) {
         if (movementType == MovementType.ADJUSTMENT && !isAdminOrManager(auth)) {
             throw new AccessDeniedException("Stok düzeltme (ADJUSTMENT) işlemi sadece ADMIN ve MANAGER tarafından yapılabilir.");
+        }
+        if (movementType != MovementType.IN
+                && movementType != MovementType.OUT
+                && movementType != MovementType.ADJUSTMENT) {
+            throw new AccessDeniedException("Manuel hareket için yalnızca IN, OUT veya ADJUSTMENT türü kullanılabilir.");
         }
         stockService.recordManualMovement(productId, warehouseId, zoneId, movementType, quantity, note, auth.getName());
         redirectAttributes.addFlashAttribute("successMessage", "Stok hareketi kaydedildi.");

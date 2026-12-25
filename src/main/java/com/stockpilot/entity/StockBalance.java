@@ -46,6 +46,9 @@ public class StockBalance {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt = LocalDateTime.now();
 
+    @Version
+    private Long version;
+
     public int getAvailableQuantity() {
         int total = quantity != null ? quantity : 0;
         int reserved = reservedQuantity != null ? reservedQuantity : 0;

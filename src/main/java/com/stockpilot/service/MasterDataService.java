@@ -73,6 +73,11 @@ public class MasterDataService {
     }
 
     @Transactional(readOnly = true)
+    public List<StorageZone> findActiveZones() {
+        return storageZoneRepository.findByActiveTrue();
+    }
+
+    @Transactional(readOnly = true)
     public List<StorageZone> findZonesByWarehouse(Long warehouseId) {
         return storageZoneRepository.findByWarehouseId(warehouseId);
     }
