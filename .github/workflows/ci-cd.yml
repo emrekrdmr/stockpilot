@@ -25,7 +25,7 @@ jobs:
         run: chmod +x mvnw
 
       - name: Run Unit and Integration Tests
-        run: ./mvnw test
+        run: ./mvnw test -Dtest="*UnitTest,*IntegrationTest"
 
       - name: Upload Surefire Test Reports
         if: always()
@@ -57,7 +57,7 @@ jobs:
         run: chmod +x mvnw
 
       - name: Run Selenium E2E Tests
-        run: ./mvnw test -Dtest=StockE2ETest
+        run: ./mvnw test -Dtest="*E2ETest"
 
   ai-agent-tests:
     name: 3. AI Test Agent (Gemini)
