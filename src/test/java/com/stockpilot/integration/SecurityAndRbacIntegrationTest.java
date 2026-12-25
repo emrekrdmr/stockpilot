@@ -35,66 +35,111 @@ class SecurityAndRbacIntegrationTest {
     }
 
     @Test
-    @WithMockUser(roles = "STAFF")
-    void staffCanAccessWarehouseProductStockAndCatalogPages() throws Exception {
+    @WithMockUser(roles = "ADMIN")
+    void adminCanAccessInfrastructureAndUserManagementOnly() throws Exception {
         mockMvc.perform(get("/")).andExpect(status().isOk());
+        mockMvc.perform(get("/dashboard")).andExpect(status().isOk());
+        mockMvc.perform(get("/users")).andExpect(status().isOk());
+        mockMvc.perform(get("/audit-logs")).andExpect(status().isOk());
         mockMvc.perform(get("/warehouses")).andExpect(status().isOk());
-        mockMvc.perform(get("/products")).andExpect(status().isOk());
-        mockMvc.perform(get("/stocks")).andExpect(status().isOk());
-        mockMvc.perform(get("/movements")).andExpect(status().isOk());
-        mockMvc.perform(get("/categories")).andExpect(status().isOk());
-        mockMvc.perform(get("/brands")).andExpect(status().isOk());
         mockMvc.perform(get("/shelves")).andExpect(status().isOk());
-        mockMvc.perform(get("/shipments")).andExpect(status().isOk());
+
+        mockMvc.perform(post("/warehouses").with(csrf()).param("name", "Yeni Depo").param("location", "Bursa"))
+                .andExpect(status().is3xxRedirection());
     }
 
     @Test
-    @WithMockUser(roles = "STAFF")
-    void staffIsForbiddenFromManagerAndAdminPages() throws Exception {
+    @WithMockUser(roles = "ADMIN")
+    void adminIsForbiddenFromCommercialAndFieldOperations() throws Exception {
+        mockMvc.perform(get("/products")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/categories")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/brands")).andExpect(status().isForbidden());
         mockMvc.perform(get("/suppliers")).andExpect(status().isForbidden());
         mockMvc.perform(get("/customers")).andExpect(status().isForbidden());
         mockMvc.perform(get("/purchase-orders")).andExpect(status().isForbidden());
         mockMvc.perform(get("/sales-orders")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/shipments")).andExpect(status().isForbidden());
         mockMvc.perform(get("/audits")).andExpect(status().isForbidden());
-        mockMvc.perform(get("/users")).andExpect(status().isForbidden());
-        mockMvc.perform(get("/audit-logs")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/stocks")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/movements")).andExpect(status().isForbidden());
     }
 
     @Test
     @WithMockUser(roles = "MANAGER")
-    void managerCanAccessOperationsPages() throws Exception {
+    void managerCanAccessCatalogCommercialAuditsAndReadOnlyViews() throws Exception {
+        mockMvc.perform(get("/")).andExpect(status().isOk());
+        mockMvc.perform(get("/products")).andExpect(status().isOk());
+        mockMvc.perform(get("/categories")).andExpect(status().isOk());
+        mockMvc.perform(get("/brands")).andExpect(status().isOk());
         mockMvc.perform(get("/suppliers")).andExpect(status().isOk());
         mockMvc.perform(get("/customers")).andExpect(status().isOk());
         mockMvc.perform(get("/purchase-orders")).andExpect(status().isOk());
         mockMvc.perform(get("/sales-orders")).andExpect(status().isOk());
         mockMvc.perform(get("/audits")).andExpect(status().isOk());
+        mockMvc.perform(get("/stocks")).andExpect(status().isOk());
+        mockMvc.perform(get("/movements")).andExpect(status().isOk());
+        mockMvc.perform(get("/warehouses")).andExpect(status().isOk());
+        mockMvc.perform(get("/shelves")).andExpect(status().isOk());
+        mockMvc.perform(get("/shipments")).andExpect(status().isOk());
     }
 
     @Test
     @WithMockUser(roles = "MANAGER")
-    void managerIsForbiddenFromAdminPages() throws Exception {
+    void managerIsForbiddenFromAdminAndFieldWriteOperations() throws Exception {
         mockMvc.perform(get("/users")).andExpect(status().isForbidden());
         mockMvc.perform(get("/audit-logs")).andExpect(status().isForbidden());
+        mockMvc.perform(post("/stocks/in").with(csrf()).param("warehouseId", "1").param("productId", "1").param("quantity", "1"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/stocks/out").with(csrf()).param("warehouseId", "1").param("productId", "1").param("quantity", "1"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/stocks/transfer").with(csrf())
+                        .param("sourceWarehouseId", "1").param("targetWarehouseId", "2").param("productId", "1").param("quantity", "1"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/shipments").with(csrf()).param("trackingNumber", "T1").param("salesOrderId", "1").param("carrier", "C").param("status", "PREPARING"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/warehouses").with(csrf()).param("name", "X").param("location", "Y"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/shelves").with(csrf()).param("code", "S1").param("zone", "Z").param("capacity", "10").param("warehouseId", "1"))
+                .andExpect(status().isForbidden());
     }
 
     @Test
     @WithMockUser(roles = "STAFF")
-    void staffIsForbiddenFromDeleteOperations() throws Exception {
-        mockMvc.perform(post("/categories/delete/1").with(csrf())).andExpect(status().isForbidden());
+    void staffCanAccessFieldOperationsAndReadOnlyQueries() throws Exception {
+        mockMvc.perform(get("/")).andExpect(status().isOk());
+        mockMvc.perform(get("/movements")).andExpect(status().isOk());
+        mockMvc.perform(get("/shipments")).andExpect(status().isOk());
+        mockMvc.perform(get("/stocks")).andExpect(status().isOk());
+        mockMvc.perform(get("/products")).andExpect(status().isOk());
+        mockMvc.perform(get("/shelves")).andExpect(status().isOk());
+        mockMvc.perform(get("/audits")).andExpect(status().isOk());
+        mockMvc.perform(get("/warehouses")).andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser(roles = "STAFF")
+    void staffIsForbiddenFromAdminManagerPagesAndAllDeletes() throws Exception {
+        mockMvc.perform(get("/users")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/audit-logs")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/categories")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/brands")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/suppliers")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/customers")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/purchase-orders")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/sales-orders")).andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/products").with(csrf()).param("sku", "X").param("name", "Y").param("price", "10"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/warehouses").with(csrf()).param("name", "X").param("location", "Y"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/shelves").with(csrf()).param("code", "S").param("zone", "Z").param("capacity", "10").param("warehouseId", "1"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/audits").with(csrf()).param("auditCode", "A").param("warehouseId", "1").param("auditorName", "N").param("discrepancyCount", "0").param("status", "OPEN"))
+                .andExpect(status().isForbidden());
+
         mockMvc.perform(post("/warehouses/delete/1").with(csrf())).andExpect(status().isForbidden());
-    }
-
-    @Test
-    @WithMockUser(roles = "MANAGER")
-    void managerIsForbiddenFromDeleteOperations() throws Exception {
-        mockMvc.perform(post("/suppliers/delete/1").with(csrf())).andExpect(status().isForbidden());
-        mockMvc.perform(post("/brands/delete/1").with(csrf())).andExpect(status().isForbidden());
-    }
-
-    @Test
-    @WithMockUser(roles = "ADMIN")
-    void adminCanAccessUsersAndAuditLogs() throws Exception {
-        mockMvc.perform(get("/users")).andExpect(status().isOk());
-        mockMvc.perform(get("/audit-logs")).andExpect(status().isOk());
+        mockMvc.perform(post("/products/delete/1").with(csrf())).andExpect(status().isForbidden());
+        mockMvc.perform(post("/categories/delete/1").with(csrf())).andExpect(status().isForbidden());
+        mockMvc.perform(post("/shipments/delete/1").with(csrf())).andExpect(status().isForbidden());
     }
 }

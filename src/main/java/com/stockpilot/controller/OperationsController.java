@@ -84,7 +84,7 @@ public class OperationsController {
         return "redirect:/suppliers";
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('MANAGER')")
     @PostMapping("/suppliers/delete/{id}")
     public String deleteSupplier(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {
@@ -120,7 +120,7 @@ public class OperationsController {
         return "redirect:/customers";
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('MANAGER')")
     @PostMapping("/customers/delete/{id}")
     public String deleteCustomer(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {
@@ -164,7 +164,7 @@ public class OperationsController {
         return "redirect:/purchase-orders";
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('MANAGER')")
     @PostMapping("/purchase-orders/delete/{id}")
     public String deletePurchaseOrder(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         purchaseOrderRepository.deleteById(id);
@@ -204,7 +204,7 @@ public class OperationsController {
         return "redirect:/sales-orders";
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('MANAGER')")
     @PostMapping("/sales-orders/delete/{id}")
     public String deleteSalesOrder(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {
@@ -244,7 +244,7 @@ public class OperationsController {
         return "redirect:/shipments";
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("denyAll()")
     @PostMapping("/shipments/delete/{id}")
     public String deleteShipment(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         shipmentRepository.deleteById(id);
@@ -282,7 +282,7 @@ public class OperationsController {
         return "redirect:/audits";
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('MANAGER')")
     @PostMapping("/audits/delete/{id}")
     public String deleteAudit(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         stockAuditRepository.deleteById(id);

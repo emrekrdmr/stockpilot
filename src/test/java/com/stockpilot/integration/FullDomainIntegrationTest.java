@@ -33,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-@WithMockUser(username = "admin", roles = "ADMIN")
+@WithMockUser(username = "manager", roles = "MANAGER")
 class FullDomainIntegrationTest {
 
     @Autowired private MockMvc mockMvc;
@@ -139,6 +139,7 @@ class FullDomainIntegrationTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = "ADMIN")
     void postShelfLinksToWarehouseAndPersistsInH2() throws Exception {
         long before = shelfRepository.count();
         Long warehouseId = warehouseRepository.findAll().getFirst().getId();
@@ -197,6 +198,7 @@ class FullDomainIntegrationTest {
     }
 
     @Test
+    @WithMockUser(username = "staff", roles = "STAFF")
     void postShipmentPersistsInH2() throws Exception {
         long before = shipmentRepository.count();
         Long salesOrderId = salesOrderRepository.findAll().getFirst().getId();
@@ -234,6 +236,7 @@ class FullDomainIntegrationTest {
     }
 
     @Test
+    @WithMockUser(username = "admin", roles = "ADMIN")
     void postUserPersistsInH2AndEncodesPassword() throws Exception {
         long before = appUserRepository.count();
 

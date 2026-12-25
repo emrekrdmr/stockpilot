@@ -15,32 +15,45 @@
         <div class="collapse navbar-collapse" id="mainNavbar">
             <ul class="navbar-nav me-auto mb-2 mb-lg-0 small">
                 <li class="nav-item"><a class="nav-link" th:href="@{/}">Dashboard</a></li>
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">Stok &amp; Katalog</a>
+
+                <!-- Altyapı Menüsü: ADMIN (Yönetim), MANAGER & STAFF (Salt Okunur İzleme) -->
+                <li class="nav-item dropdown" sec:authorize="hasAnyRole('ADMIN', 'MANAGER', 'STAFF')">
+                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">Depo &amp; Altyapı</a>
                     <ul class="dropdown-menu dropdown-menu-dark">
                         <li><a class="dropdown-item" th:href="@{/warehouses}">Depolar</a></li>
                         <li><a class="dropdown-item" th:href="@{/shelves}">Raflar &amp; Lokasyonlar</a></li>
+                    </ul>
+                </li>
+
+                <!-- Saha & Stok İzleme Menüsü: MANAGER & STAFF (ADMIN erişemez) -->
+                <li class="nav-item dropdown" sec:authorize="hasAnyRole('MANAGER', 'STAFF')">
+                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">Stok &amp; Saha</a>
+                    <ul class="dropdown-menu dropdown-menu-dark">
                         <li><a class="dropdown-item" th:href="@{/products}">Ürün Kataloğu</a></li>
-                        <li><a class="dropdown-item" th:href="@{/categories}">Kategoriler</a></li>
-                        <li><a class="dropdown-item" th:href="@{/brands}">Markalar</a></li>
-                        <li><hr class="dropdown-divider"></li>
                         <li><a class="dropdown-item" th:href="@{/stocks}">Anlık Stok Durumu</a></li>
                         <li><a class="dropdown-item" th:href="@{/movements}">Stok Hareketleri</a></li>
                         <li><a class="dropdown-item" th:href="@{/shipments}">Sevkiyat &amp; Kargo</a></li>
+                        <li><a class="dropdown-item" th:href="@{/audits}">Depo Sayım &amp; Denetim</a></li>
                     </ul>
                 </li>
-                <li class="nav-item dropdown" sec:authorize="hasAnyRole('ADMIN', 'MANAGER')">
-                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">Operasyon &amp; Sipariş</a>
+
+                <!-- Ticari Planlama & Katalog Yönetimi: Yalnızca MANAGER -->
+                <li class="nav-item dropdown" sec:authorize="hasRole('MANAGER')">
+                    <a class="nav-link dropdown-toggle text-info" href="#" data-bs-toggle="dropdown">Katalog &amp; Ticari Planlama</a>
                     <ul class="dropdown-menu dropdown-menu-dark">
+                        <li><a class="dropdown-item" th:href="@{/categories}">Kategoriler</a></li>
+                        <li><a class="dropdown-item" th:href="@{/brands}">Markalar</a></li>
+                        <li><hr class="dropdown-divider"></li>
                         <li><a class="dropdown-item" th:href="@{/suppliers}">Tedarikçiler</a></li>
                         <li><a class="dropdown-item" th:href="@{/customers}">Müşteriler</a></li>
                         <li><a class="dropdown-item" th:href="@{/purchase-orders}">Satın Alma Siparişleri</a></li>
                         <li><a class="dropdown-item" th:href="@{/sales-orders}">Satış Siparişleri</a></li>
-                        <li><a class="dropdown-item" th:href="@{/audits}">Depo Sayım &amp; Denetim</a></li>
                     </ul>
                 </li>
+
+                <!-- Sistem Yönetimi: Yalnızca ADMIN -->
                 <li class="nav-item dropdown" sec:authorize="hasRole('ADMIN')">
-                    <a class="nav-link dropdown-toggle text-warning" href="#" data-bs-toggle="dropdown">Yönetim (Admin)</a>
+                    <a class="nav-link dropdown-toggle text-warning" href="#" data-bs-toggle="dropdown">Sistem Yönetimi (Admin)</a>
                     <ul class="dropdown-menu dropdown-menu-dark">
                         <li><a class="dropdown-item" th:href="@{/users}">Kullanıcı &amp; Rol Yönetimi</a></li>
                         <li><a class="dropdown-item" th:href="@{/audit-logs}">Sistem İşlem Logları</a></li>

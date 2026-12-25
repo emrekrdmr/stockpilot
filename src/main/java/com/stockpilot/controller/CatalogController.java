@@ -73,7 +73,7 @@ public class CatalogController {
         return "products";
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('MANAGER')")
     @PostMapping("/products/delete/{id}")
     public String deleteProduct(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {
@@ -121,7 +121,7 @@ public class CatalogController {
         return "redirect:/categories";
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('MANAGER')")
     @PostMapping("/categories/delete/{id}")
     public String deleteCategory(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         categoryRepository.deleteById(id);
@@ -151,7 +151,7 @@ public class CatalogController {
         return "redirect:/brands";
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('MANAGER')")
     @PostMapping("/brands/delete/{id}")
     public String deleteBrand(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         brandRepository.deleteById(id);
