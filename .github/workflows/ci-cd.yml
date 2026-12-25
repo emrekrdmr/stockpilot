@@ -21,11 +21,8 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      - name: Grant execute permission for mvnw
-        run: chmod +x mvnw
-
       - name: Run Unit and Integration Tests
-        run: ./mvnw test -Dtest="*UnitTest,*IntegrationTest"
+        run: mvn -B test -Dtest="*UnitTest,*IntegrationTest"
 
       - name: Upload Surefire Test Reports
         if: always()
@@ -53,11 +50,8 @@ jobs:
       - name: Set up Google Chrome
         uses: browser-actions/setup-chrome@v1
 
-      - name: Grant execute permission for mvnw
-        run: chmod +x mvnw
-
       - name: Run Selenium E2E Tests
-        run: ./mvnw test -Dtest="*E2ETest"
+        run: mvn -B test -Dtest="*E2ETest"
 
       - name: Upload E2E Surefire Reports
         if: always()
@@ -94,13 +88,10 @@ jobs:
           name: e2e-surefire-reports
           path: target/surefire-reports/
 
-      - name: Grant execute permission for mvnw
-        run: chmod +x mvnw
-
       - name: Run AI Test Agent
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: ./mvnw test -Dtest=AiTestAgentTest
+        run: mvn -B test -Dtest=AiTestAgentTest
 
       - name: Upload AI Test Report
         if: always()
@@ -126,11 +117,8 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      - name: Grant execute permission for mvnw
-        run: chmod +x mvnw
-
       - name: Package Spring Boot JAR
-        run: ./mvnw package -DskipTests
+        run: mvn -B package -DskipTests
 
       - name: Upload Executable JAR Artifact
         uses: actions/upload-artifact@v4

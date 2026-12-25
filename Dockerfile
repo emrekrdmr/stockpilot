@@ -6,7 +6,7 @@ WORKDIR /app
 COPY pom.xml .
 COPY src ./src
 
-RUN mvn clean package -DskipTests
+RUN mvn -B -Dmaven.wagon.http.retryHandler.count=5 clean package -DskipTests
 
 # Stage 2: Runtime with JRE 23
 FROM eclipse-temurin:23-jre
