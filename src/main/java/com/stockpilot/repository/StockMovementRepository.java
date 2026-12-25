@@ -2,14 +2,17 @@ package com.stockpilot.repository;
 
 import com.stockpilot.entity.StockMovement;
 import com.stockpilot.entity.enums.MovementType;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 
 public interface StockMovementRepository extends JpaRepository<StockMovement, Long> {
 
+    @EntityGraph(attributePaths = {"product", "warehouse", "zone", "createdBy"})
     List<StockMovement> findTop10ByOrderByCreatedAtDesc();
 
+    @EntityGraph(attributePaths = {"product", "warehouse", "zone", "createdBy"})
     List<StockMovement> findAllByOrderByCreatedAtDesc();
 
     List<StockMovement> findByProductIdOrderByCreatedAtDesc(Long productId);

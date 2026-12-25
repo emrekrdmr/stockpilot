@@ -2,6 +2,7 @@ package com.stockpilot.repository;
 
 import com.stockpilot.entity.SalesOrder;
 import com.stockpilot.entity.enums.SalesOrderStatus;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -11,6 +12,7 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
 
     Optional<SalesOrder> findBySoNumber(String soNumber);
 
+    @EntityGraph(attributePaths = {"customer", "warehouse", "createdBy", "approvedBy", "items"})
     List<SalesOrder> findAllByOrderByCreatedAtDesc();
 
     List<SalesOrder> findByStatusOrderByCreatedAtDesc(SalesOrderStatus status);

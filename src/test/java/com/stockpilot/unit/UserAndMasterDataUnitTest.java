@@ -1,0 +1,142 @@
+package com.stockpilot.unit;
+
+import com.stockpilot.entity.Role;
+import com.stockpilot.entity.User;
+import com.stockpilot.entity.Warehouse;
+import com.stockpilot.entity.enums.RoleName;
+import com.stockpilot.entity.enums.ZoneType;
+import com.stockpilot.exception.BusinessRuleException;
+import com.stockpilot.repository.*;
+import com.stockpilot.service.AuditLogService;
+import com.stockpilot.service.MasterDataService;
+import com.stockpilot.service.UserService;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class UserAndMasterDataUnitTest {
+
+    @Mock private UserRepository userRepository;
+    @Mock private RoleRepository roleRepository;
+    @Mock private PasswordEncoder passwordEncoder;
+    @Mock private AuditLogService auditLogService;
+
+    @Mock private WarehouseRepository warehouseRepository;
+    @Mock private StorageZoneRepository storageZoneRepository;
+    @Mock private CategoryRepository categoryRepository;
+    @Mock private UnitOfMeasureRepository unitOfMeasureRepository;
+    @Mock private ProductRepository productRepository;
+    @Mock private SupplierRepository supplierRepository;
+    @Mock private CustomerRepository customerRepository;
+
+    @InjectMocks
+    private UserService userService;
+
+    @InjectMocks
+    private MasterDataService masterDataService;
+
+    @Test
+    void createUser_encodesPasswordAndLogsAudit() {
+        Role role = new Role();
+        role.setName(RoleName.STAFF);
+
+        when(userRepository.existsByUsername("yeni")).thenReturn(false);
+        when(userRepository.existsByEmail("yeni@stockpilot.com")).thenReturn(false);
+        when(roleRepository.findByName(RoleName.STAFF)).thenReturn(Optional.of(role));
+        when(passwordEncoder.encode("sifre123")).thenReturn("$2a$10$hashedValue");
+        when(userRepository.save(any(User.class))).thenAnswer(i -> {
+            User u = i.getArgument(0);
+            u.setId(5L);
+            return u;
+        });
+
+        User created = userService.createUser("yeni", "sifre123", "Yeni Personel", "yeni@stockpilot.com", RoleName.STAFF, "admin");
+
+        assertThat(created.getPasswordHash()).isEqualTo("$2a$10$hashedValue");
+        assertThat(created.getPasswordHash()).isNotEqualTo("sifre123");
+        verify(auditLogService).log(eq("admin"), eq("CREATE_USER"), eq("User"), eq(5L), anyString());
+    }
+
+    @Test
+    void toggleActive_throwsWhenDeactivatingLastActiveAdmin() {
+        Role adminRole = new Role();
+        adminRole.setName(RoleName.ADMIN);
+
+        User admin = new User();
+        admin.setId(1L);
+        admin.setUsername("admin");
+        admin.setRole(adminRole);
+        admin.setActive(true);
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(admin));
+        when(userRepository.countByRoleNameAndActiveTrue(RoleName.ADMIN)).thenReturn(1L);
+
+        assertThatThrownBy(() -> userService.toggleActive(1L, false, "admin"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("son aktif ADMIN");
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void changeUserRole_throwsWhenDemotingLastActiveAdmin() {
+        Role adminRole = new Role();
+        adminRole.setName(RoleName.ADMIN);
+
+        User admin = new User();
+        admin.setId(1L);
+        admin.setUsername("admin");
+        admin.setRole(adminRole);
+        admin.setActive(true);
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(admin));
+        when(userRepository.countByRoleNameAndActiveTrue(RoleName.ADMIN)).thenReturn(1L);
+
+        assertThatThrownBy(() -> userService.changeUserRole(1L, RoleName.MANAGER, "admin"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("son aktif ADMIN");
+    }
+
+    @Test
+    void saveZone_throwsWhenWarehouseIsInactive() {
+        Warehouse inactiveWh = new Warehouse();
+        inactiveWh.setId(10L);
+        inactiveWh.setName("Pasif Depo");
+        inactiveWh.setActive(false);
+
+        when(warehouseRepository.findById(10L)).thenReturn(Optional.of(inactiveWh));
+
+        assertThatThrownBy(() -> masterDataService.saveZone(null, 10L, "Z-NEW", ZoneType.DRY, "admin"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Pasif depoya");
+
+        verify(storageZoneRepository, never()).save(any());
+    }
+
+    @Test
+    void toggleProductActive_updatesStatusAndWritesAuditLog() {
+        com.stockpilot.entity.Product p = new com.stockpilot.entity.Product();
+        p.setId(1L);
+        p.setSku("SKU-99");
+        p.setActive(true);
+
+        when(productRepository.findById(1L)).thenReturn(Optional.of(p));
+        when(productRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        com.stockpilot.entity.Product updated = masterDataService.toggleProductActive(1L, false, "admin");
+
+        assertThat(updated.isActive()).isFalse();
+        verify(auditLogService).log(eq("admin"), eq("DEACTIVATE_PRODUCT"), eq("Product"), eq(1L), anyString());
+    }
+}
