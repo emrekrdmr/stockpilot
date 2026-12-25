@@ -3,6 +3,7 @@ package com.stockpilot.controller;
 import com.stockpilot.entity.Product;
 import com.stockpilot.service.MasterDataService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -13,6 +14,7 @@ import java.math.BigDecimal;
 
 @Controller
 @RequestMapping("/products")
+@PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
 @RequiredArgsConstructor
 public class ProductController {
 

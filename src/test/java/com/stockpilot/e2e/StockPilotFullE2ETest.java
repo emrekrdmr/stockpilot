@@ -122,15 +122,27 @@ class StockPilotFullE2ETest {
         WebElement errorBox = wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("login-error")));
         assertThat(errorBox.isDisplayed()).isTrue();
 
-        // 2. Staff login -> admin links hidden & direct access forbidden
+        // 2. Staff login -> admin & master data links hidden & direct access forbidden
         loginAs("staff", "staff123");
         assertThat(driver.findElements(By.id("nav-users"))).isEmpty();
         assertThat(driver.findElements(By.id("nav-audit-logs"))).isEmpty();
+        assertThat(driver.findElements(By.id("nav-products"))).isEmpty();
+        assertThat(driver.findElements(By.id("nav-categories"))).isEmpty();
+        assertThat(driver.findElements(By.id("nav-warehouses"))).isEmpty();
+        assertThat(driver.findElements(By.id("nav-zones"))).isEmpty();
+        assertThat(driver.findElements(By.id("nav-suppliers"))).isEmpty();
+        assertThat(driver.findElements(By.id("nav-customers"))).isEmpty();
 
         driver.get(baseUrl() + "/users");
         assertThat(driver.getPageSource()).containsAnyOf("403", "Forbidden", "Yetkisiz");
 
         driver.get(baseUrl() + "/audit-logs");
+        assertThat(driver.getPageSource()).containsAnyOf("403", "Forbidden", "Yetkisiz");
+
+        driver.get(baseUrl() + "/customers");
+        assertThat(driver.getPageSource()).containsAnyOf("403", "Forbidden", "Yetkisiz");
+
+        driver.get(baseUrl() + "/products");
         assertThat(driver.getPageSource()).containsAnyOf("403", "Forbidden", "Yetkisiz");
 
         driver.get(baseUrl() + "/dashboard");

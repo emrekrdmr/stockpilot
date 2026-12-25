@@ -41,13 +41,15 @@
         <a th:href="@{/sales-orders}" id="nav-sales-orders"><i class="bi bi-bag-check"></i> Satış Siparişleri</a>
         <a th:href="@{/shipments}" id="nav-shipments"><i class="bi bi-truck"></i> Sevkiyatlar</a>
 
-        <div class="nav-section">Ana Veriler</div>
-        <a th:href="@{/products}" id="nav-products"><i class="bi bi-upc-scan"></i> Ürün Kataloğu</a>
-        <a th:href="@{/categories}" id="nav-categories"><i class="bi bi-tags"></i> Kategori &amp; Birimler</a>
-        <a th:href="@{/warehouses}" id="nav-warehouses"><i class="bi bi-building"></i> Depolar</a>
-        <a th:href="@{/zones}" id="nav-zones"><i class="bi bi-grid-3x3"></i> Raf &amp; Bölgeler</a>
-        <a th:href="@{/suppliers}" id="nav-suppliers"><i class="bi bi-person-badge"></i> Tedarikçiler</a>
-        <a th:href="@{/customers}" id="nav-customers"><i class="bi bi-people"></i> Müşteriler</a>
+        <div sec:authorize="hasAnyRole('ADMIN', 'MANAGER')">
+            <div class="nav-section">Ana Veriler</div>
+            <a th:href="@{/products}" id="nav-products"><i class="bi bi-upc-scan"></i> Ürün Kataloğu</a>
+            <a th:href="@{/categories}" id="nav-categories"><i class="bi bi-tags"></i> Kategori &amp; Birimler</a>
+            <a th:href="@{/warehouses}" id="nav-warehouses"><i class="bi bi-building"></i> Depolar</a>
+            <a th:href="@{/zones}" id="nav-zones"><i class="bi bi-grid-3x3"></i> Raf &amp; Bölgeler</a>
+            <a th:href="@{/suppliers}" id="nav-suppliers"><i class="bi bi-person-badge"></i> Tedarikçiler</a>
+            <a th:href="@{/customers}" id="nav-customers"><i class="bi bi-people"></i> Müşteriler</a>
+        </div>
 
         <div sec:authorize="hasRole('ADMIN')">
             <div class="nav-section">Yönetim (Admin)</div>

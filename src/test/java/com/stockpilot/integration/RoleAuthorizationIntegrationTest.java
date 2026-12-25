@@ -109,4 +109,33 @@ class RoleAuthorizationIntegrationTest {
                         .param("quantity", "5"))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    @WithMockUser(username = "staff", roles = {"STAFF"})
+    void staffCannotAccessMasterDataGetOrPostEndpoints() throws Exception {
+        mockMvc.perform(get("/products")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/categories")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/warehouses")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/zones")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/suppliers")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/customers")).andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/products/save").with(csrf())).andExpect(status().isForbidden());
+        mockMvc.perform(post("/categories").with(csrf())).andExpect(status().isForbidden());
+        mockMvc.perform(post("/warehouses").with(csrf())).andExpect(status().isForbidden());
+        mockMvc.perform(post("/zones").with(csrf())).andExpect(status().isForbidden());
+        mockMvc.perform(post("/suppliers").with(csrf())).andExpect(status().isForbidden());
+        mockMvc.perform(post("/customers").with(csrf())).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "manager", roles = {"MANAGER"})
+    void managerCanAccessAllMasterDataPages() throws Exception {
+        mockMvc.perform(get("/products")).andExpect(status().isOk());
+        mockMvc.perform(get("/categories")).andExpect(status().isOk());
+        mockMvc.perform(get("/warehouses")).andExpect(status().isOk());
+        mockMvc.perform(get("/zones")).andExpect(status().isOk());
+        mockMvc.perform(get("/suppliers")).andExpect(status().isOk());
+        mockMvc.perform(get("/customers")).andExpect(status().isOk());
+    }
 }
