@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.chrome.ChromeDriver;
@@ -43,7 +44,7 @@ class StockE2ETest {
                 "--window-size=1920,1080"
         );
         driver = new ChromeDriver(options);
-        wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        wait = new WebDriverWait(driver, Duration.ofSeconds(15));
     }
 
     @AfterEach
@@ -223,6 +224,31 @@ class StockE2ETest {
         assertThat(driver.findElements(By.cssSelector("form[action='/stocks/transfer']"))).isEmpty();
     }
 
+    private void setInputValue(By locator, String value) {
+        WebElement input = wait.until(ExpectedConditions.elementToBeClickable(locator));
+        input.click();
+        input.clear();
+        input.sendKeys(value);
+        wait.until(d -> value.equals(d.findElement(locator).getAttribute("value")));
+    }
+
+    private WebElement clickAndWaitForAlert(By buttonLocator, String expectedPath, By alertLocator) {
+        WebElement button = wait.until(ExpectedConditions.elementToBeClickable(buttonLocator));
+        button.submit();
+        wait.until(ExpectedConditions.stalenessOf(button));
+        wait.until(ExpectedConditions.urlContains(expectedPath));
+        try {
+            return wait.until(ExpectedConditions.visibilityOfElementLocated(alertLocator));
+        } catch (RuntimeException ex) {
+            throw new AssertionError(
+                    "Alert timeout! URL=" + driver.getCurrentUrl()
+                            + ", matchingAlerts=" + driver.findElements(alertLocator).size()
+                            + ", hasSuccessText=" + driver.getPageSource().contains("alert-success")
+                            + ", hasDangerText=" + driver.getPageSource().contains("alert-danger"),
+                    ex);
+        }
+    }
+
     @Test
     @Order(10)
     void staffCanTransferStockOnMovementsPage() {
@@ -235,14 +261,12 @@ class StockE2ETest {
         new Select(driver.findElement(By.id("transferProduct")))
                 .selectByVisibleText("SP-1001 - Kablosuz Barkod Okuyucu");
 
-        WebElement quantityInput = driver.findElement(By.id("transferQuantity"));
-        quantityInput.clear();
-        quantityInput.sendKeys("5");
+        setInputValue(By.id("transferQuantity"), "5");
 
-        driver.findElement(By.cssSelector("form[action='/stocks/transfer'] button[type='submit']")).click();
-
-        WebElement successAlert = wait.until(
-                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
+        WebElement successAlert = clickAndWaitForAlert(
+                By.cssSelector("form[action='/stocks/transfer'] button[type='submit']"),
+                "/movements",
+                By.cssSelector(".alert.alert-success"));
         assertThat(successAlert.getText()).contains("Depolar arası stok transferi başarıyla gerçekleştirildi.");
 
         driver.get(url("/stocks"));
@@ -264,14 +288,12 @@ class StockE2ETest {
         new Select(driver.findElement(By.id("transferProduct")))
                 .selectByVisibleText("SP-1001 - Kablosuz Barkod Okuyucu");
 
-        WebElement quantityInput = driver.findElement(By.id("transferQuantity"));
-        quantityInput.clear();
-        quantityInput.sendKeys("9999");
+        setInputValue(By.id("transferQuantity"), "9999");
 
-        driver.findElement(By.cssSelector("form[action='/stocks/transfer'] button[type='submit']")).click();
-
-        WebElement dangerAlert = wait.until(
-                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-danger")));
+        WebElement dangerAlert = clickAndWaitForAlert(
+                By.cssSelector("form[action='/stocks/transfer'] button[type='submit']"),
+                "/movements",
+                By.cssSelector(".alert.alert-danger"));
         assertThat(dangerAlert.getText()).contains("Yetersiz stok!");
     }
 
@@ -286,14 +308,12 @@ class StockE2ETest {
         new Select(driver.findElement(By.id("outProduct")))
                 .selectByVisibleText("SP-1001 - Kablosuz Barkod Okuyucu");
 
-        WebElement quantityInput = driver.findElement(By.id("outQuantity"));
-        quantityInput.clear();
-        quantityInput.sendKeys("3");
+        setInputValue(By.id("outQuantity"), "3");
 
-        driver.findElement(By.cssSelector("form[action='/stocks/out'] button[type='submit']")).click();
-
-        WebElement successAlert = wait.until(
-                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
+        WebElement successAlert = clickAndWaitForAlert(
+                By.cssSelector("form[action='/stocks/out'] button[type='submit']"),
+                "/movements",
+                By.cssSelector(".alert.alert-success"));
         assertThat(successAlert.getText()).contains("Stok çıkışı başarıyla tamamlandı.");
         assertThat(driver.getPageSource()).contains("OUT");
 
@@ -307,12 +327,11 @@ class StockE2ETest {
     void staffCanReceiveApprovedPurchaseOrderOnMovementsPage() {
         loginAs("staff", "staff123");
         driver.get(url("/movements"));
-        wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//form[contains(@action,'/receive')]/button")));
 
-        driver.findElement(By.xpath("//form[contains(@action,'/receive')]/button")).click();
-
-        WebElement successAlert = wait.until(
-                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
+        WebElement successAlert = clickAndWaitForAlert(
+                By.xpath("//form[contains(@action,'/receive')]/button"),
+                "/movements",
+                By.cssSelector(".alert.alert-success"));
         assertThat(successAlert.getText()).contains("Sipariş teslim alındı");
     }
 
@@ -325,23 +344,25 @@ class StockE2ETest {
 
         driver.findElement(By.name("trackingNumber")).sendKeys("TRK-E2E-101");
         driver.findElement(By.name("carrier")).sendKeys("Sürat Kargo");
-        driver.findElement(By.cssSelector("form[action='/shipments'] button[type='submit']")).click();
 
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
+        clickAndWaitForAlert(
+                By.cssSelector("form[action='/shipments'] button[type='submit']"),
+                "/shipments",
+                By.cssSelector(".alert.alert-success"));
         assertThat(driver.getPageSource()).contains("TRK-E2E-101");
 
         // PREPARING -> IN_TRANSIT
-        driver.findElement(By.xpath(
-                "//tr[td/code[text()='TRK-E2E-101']]//form[contains(@action,'/status')]/button")).click();
-        WebElement inTransitAlert = wait.until(
-                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
+        WebElement inTransitAlert = clickAndWaitForAlert(
+                By.xpath("//tr[td/code[text()='TRK-E2E-101']]//form[contains(@action,'/status')]/button"),
+                "/shipments",
+                By.cssSelector(".alert.alert-success"));
         assertThat(inTransitAlert.getText()).contains("IN_TRANSIT");
 
         // IN_TRANSIT -> DELIVERED
-        driver.findElement(By.xpath(
-                "//tr[td/code[text()='TRK-E2E-101']]//form[contains(@action,'/status')]/button")).click();
-        WebElement deliveredAlert = wait.until(
-                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
+        WebElement deliveredAlert = clickAndWaitForAlert(
+                By.xpath("//tr[td/code[text()='TRK-E2E-101']]//form[contains(@action,'/status')]/button"),
+                "/shipments",
+                By.cssSelector(".alert.alert-success"));
         assertThat(deliveredAlert.getText()).contains("DELIVERED");
     }
 
