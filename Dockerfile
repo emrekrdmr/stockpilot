@@ -1,9 +1,20 @@
+# Stage 1: Build with Maven & JDK 23
+FROM maven:3.9.9-eclipse-temurin-23 AS builder
+
+WORKDIR /app
+
+COPY pom.xml .
+COPY src ./src
+
+RUN mvn clean package -DskipTests
+
+# Stage 2: Runtime with JRE 23
 FROM eclipse-temurin:23-jre
 
 WORKDIR /app
 
-COPY target/stockpilot-*.jar app.jar
+COPY --from=builder /app/target/stockpilot-*.jar app.jar
 
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["sh", "-c", "java -Dserver.port=${PORT:-8080} -jar app.jar"]
