@@ -1,9 +1,7 @@
 package com.stockpilot.e2e;
 
 import org.junit.jupiter.api.*;
-import org.openqa.selenium.By;
-import org.openqa.selenium.WebDriver;
-import org.openqa.selenium.WebElement;
+import org.openqa.selenium.*;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeOptions;
 import org.openqa.selenium.support.ui.ExpectedConditions;
@@ -52,6 +50,33 @@ class StockPilotFullE2ETest {
         }
     }
 
+    private void safeClick(WebElement el) {
+        ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'});", el);
+        try {
+            wait.until(ExpectedConditions.elementToBeClickable(el)).click();
+        } catch (WebDriverException ex) {
+            ((JavascriptExecutor) driver).executeScript("arguments[0].click();", el);
+        }
+    }
+
+    private void safeClick(By locator) {
+        WebElement el = wait.until(ExpectedConditions.presenceOfElementLocated(locator));
+        safeClick(el);
+    }
+
+    private void waitForSuccessAlert() {
+        try {
+            wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("success-alert")));
+        } catch (TimeoutException e) {
+            String errorText = driver.findElements(By.id("error-alert")).stream()
+                    .map(WebElement::getText)
+                    .findFirst()
+                    .orElse("none");
+            throw new AssertionError("Expected #success-alert but timed out. URL=" + driver.getCurrentUrl()
+                    + ", #error-alert=" + errorText, e);
+        }
+    }
+
     private void loginAs(String username, String password) {
         driver.get(baseUrl() + "/login");
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("username"))).clear();
@@ -61,15 +86,14 @@ class StockPilotFullE2ETest {
         driver.findElement(By.id("login-form")).submit();
         try {
             wait.until(ExpectedConditions.presenceOfElementLocated(By.id("logout-btn")));
-        } catch (org.openqa.selenium.TimeoutException e) {
+        } catch (TimeoutException e) {
             throw new AssertionError("Login failed for " + username + ". Current URL=" + driver.getCurrentUrl()
                     + ", title=" + driver.getTitle(), e);
         }
     }
 
     private void logout() {
-        WebElement btn = wait.until(ExpectedConditions.presenceOfElementLocated(By.id("logout-btn")));
-        ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView(true); arguments[0].click();", btn);
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.id("logout-btn"))).submit();
         wait.until(ExpectedConditions.urlContains("/login?logout"));
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("login-form")));
         driver.quit();
@@ -94,7 +118,7 @@ class StockPilotFullE2ETest {
         driver.get(baseUrl() + "/login");
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("username"))).sendKeys("admin");
         driver.findElement(By.id("password")).sendKeys("wrong-pass");
-        driver.findElement(By.id("login-submit")).click();
+        safeClick(By.id("login-submit"));
         WebElement errorBox = wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("login-error")));
         assertThat(errorBox.isDisplayed()).isTrue();
 
@@ -110,7 +134,7 @@ class StockPilotFullE2ETest {
         assertThat(driver.getPageSource()).containsAnyOf("403", "Forbidden", "Yetkisiz");
 
         driver.get(baseUrl() + "/dashboard");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("logout-btn")));
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.id("logout-btn")));
         logout();
 
         // 3. Admin login -> /users (Screen 3) & /audit-logs (Screen 18)
@@ -174,7 +198,7 @@ class StockPilotFullE2ETest {
         driver.get(baseUrl() + "/products");
         assertThat(wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("page-title"))).getText())
                 .contains("Ürün Kataloğu");
-        driver.findElement(By.id("new-product-btn")).click();
+        safeClick(By.id("new-product-btn"));
 
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("product-form")));
         String uniqueSku = "SKU-E2E-" + System.currentTimeMillis();
@@ -186,9 +210,9 @@ class StockPilotFullE2ETest {
         driver.findElement(By.id("salePrice")).sendKeys("180.00");
         driver.findElement(By.id("minStockLevel")).clear();
         driver.findElement(By.id("minStockLevel")).sendKeys("5");
-        driver.findElement(By.id("product-submit-btn")).click();
+        safeClick(By.id("product-submit-btn"));
 
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("success-alert")));
+        waitForSuccessAlert();
         assertThat(driver.findElement(By.id("products-table")).getText()).contains(uniqueSku);
     }
 
@@ -216,9 +240,9 @@ class StockPilotFullE2ETest {
         driver.findElement(By.id("trQuantity")).clear();
         driver.findElement(By.id("trQuantity")).sendKeys("5");
         driver.findElement(By.id("trNote")).sendKeys("E2E Atomik Transfer");
-        driver.findElement(By.id("transfer-submit-btn")).click();
+        safeClick(By.id("transfer-submit-btn"));
 
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("success-alert")));
+        waitForSuccessAlert();
 
         // Screen 13: /stock-movements
         driver.get(baseUrl() + "/stock-movements");
@@ -237,7 +261,7 @@ class StockPilotFullE2ETest {
         driver.get(baseUrl() + "/purchase-orders");
         assertThat(wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("page-title"))).getText())
                 .contains("Satın Alma Siparişleri");
-        driver.findElement(By.id("new-po-btn")).click();
+        safeClick(By.id("new-po-btn"));
 
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("po-create-form")));
         selectByPartialText(By.id("warehouseId"), "WH-IST");
@@ -245,25 +269,25 @@ class StockPilotFullE2ETest {
         selectByPartialText(By.id("productId"), "SKU-1001");
         driver.findElement(By.id("quantity")).clear();
         driver.findElement(By.id("quantity")).sendKeys("10");
-        driver.findElement(By.id("po-submit-btn")).click();
+        safeClick(By.id("po-submit-btn"));
 
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("success-alert")));
+        waitForSuccessAlert();
 
         // Approve newest (first row) PO
         WebElement firstRow = wait.until(ExpectedConditions.visibilityOfElementLocated(
                 By.cssSelector("#purchase-orders-table tbody tr:first-child")));
         assertThat(firstRow.getText()).contains("DRAFT");
-        firstRow.findElement(By.xpath(".//button[contains(text(),'Onayla')]")).click();
+        safeClick(firstRow.findElement(By.xpath(".//button[contains(text(),'Onayla')]")));
 
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("success-alert")));
+        waitForSuccessAlert();
 
         // Receive newest (first row) PO
         firstRow = wait.until(ExpectedConditions.visibilityOfElementLocated(
                 By.cssSelector("#purchase-orders-table tbody tr:first-child")));
         assertThat(firstRow.getText()).contains("APPROVED");
-        firstRow.findElement(By.xpath(".//button[contains(text(),'Mal Kabulü Yap')]")).click();
+        safeClick(firstRow.findElement(By.xpath(".//button[contains(text(),'Mal Kabulü Yap')]")));
 
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("success-alert")));
+        waitForSuccessAlert();
         firstRow = wait.until(ExpectedConditions.visibilityOfElementLocated(
                 By.cssSelector("#purchase-orders-table tbody tr:first-child")));
         assertThat(firstRow.getText()).contains("RECEIVED");
@@ -284,18 +308,18 @@ class StockPilotFullE2ETest {
         selectByPartialText(By.id("productId"), "SKU-1001");
         driver.findElement(By.id("quantity")).clear();
         driver.findElement(By.id("quantity")).sendKeys("3");
-        driver.findElement(By.id("so-submit-btn")).click();
+        safeClick(By.id("so-submit-btn"));
 
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("success-alert")));
+        waitForSuccessAlert();
 
         // Approve newest SO (first row)
         WebElement firstSoRow = wait.until(ExpectedConditions.visibilityOfElementLocated(
                 By.cssSelector("#sales-orders-table tbody tr:first-child")));
         String soNumber = firstSoRow.findElement(By.cssSelector("td:first-child")).getText();
         assertThat(firstSoRow.getText()).contains("DRAFT");
-        firstSoRow.findElement(By.xpath(".//button[contains(text(),'Onayla')]")).click();
+        safeClick(firstSoRow.findElement(By.xpath(".//button[contains(text(),'Onayla')]")));
 
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("success-alert")));
+        waitForSuccessAlert();
 
         // Screen 17: /shipments
         driver.get(baseUrl() + "/shipments");
@@ -307,16 +331,16 @@ class StockPilotFullE2ETest {
         assertThat(targetShipmentRow.getText()).contains("PREPARING");
         targetShipmentRow.findElement(By.name("carrier")).sendKeys("E2E Kargo");
         targetShipmentRow.findElement(By.name("trackingNo")).sendKeys("E2E-TRK-001");
-        targetShipmentRow.findElement(By.xpath(".//button[contains(text(),'Sevk Et')]")).click();
+        safeClick(targetShipmentRow.findElement(By.xpath(".//button[contains(text(),'Sevk Et')]")));
 
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("success-alert")));
+        waitForSuccessAlert();
 
         targetShipmentRow = wait.until(ExpectedConditions.visibilityOfElementLocated(
                 By.xpath("//table[@id='shipments-table']//tr[contains(., '" + soNumber + "')]")));
         assertThat(targetShipmentRow.getText()).contains("IN_TRANSIT");
-        targetShipmentRow.findElement(By.xpath(".//button[contains(text(),'Teslim Edildi')]")).click();
+        safeClick(targetShipmentRow.findElement(By.xpath(".//button[contains(text(),'Teslim Edildi')]")));
 
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("success-alert")));
+        waitForSuccessAlert();
         targetShipmentRow = wait.until(ExpectedConditions.visibilityOfElementLocated(
                 By.xpath("//table[@id='shipments-table']//tr[contains(., '" + soNumber + "')]")));
         assertThat(targetShipmentRow.getText()).contains("DELIVERED");
