@@ -99,7 +99,7 @@ jobs:
   build-and-deploy:
     name: 4. Build, Docker Verify & Deploy
     runs-on: ubuntu-latest
-    needs: ai-agent-tests
+    needs: [unit-and-integration-tests, e2e-tests, ai-agent-tests]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       - name: Checkout repository
@@ -132,9 +132,9 @@ jobs:
           docker run -d -p 8080:8080 --name stockpilot-app stockpilot:latest
           trap "docker rm -f stockpilot-app || true" EXIT
           for i in $(seq 1 30); do
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/ || true)
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/login || true)
             if [ "$STATUS" = "200" ]; then
-              echo "Deployment verified: HTTP 200 received from http://localhost:8080/"
+              echo "Deployment verified: HTTP 200 received from http://localhost:8080/login"
               exit 0
             fi
             echo "Waiting for application startup (attempt $i/30, status=$STATUS)..."
@@ -143,10 +143,36 @@ jobs:
           docker logs stockpilot-app
           exit 1
 
-      - name: Trigger Cloud Deploy Hook (Render)
-        if: env.RENDER_DEPLOY_HOOK_URL != ''
+      - name: Trigger Render.com Cloud Deploy
         env:
-          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
         run: |
-          curl -fsSL -X POST "$RENDER_DEPLOY_HOOK_URL"
-          echo "Cloud deployment hook triggered successfully."
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "Error: RENDER_DEPLOY_HOOK secret is not configured."
+            exit 1
+          fi
+          curl -fsS -X POST "$RENDER_DEPLOY_HOOK"
+          echo "Render deployment hook triggered successfully."
+
+      - name: Verify Live Render Deployment Health Check
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "Error: APP_URL secret is not configured."
+            exit 1
+          fi
+          TARGET_URL="${APP_URL%/}/login"
+          echo "Waiting 15s for Render deployment to start..."
+          sleep 15
+          for i in $(seq 1 30); do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$TARGET_URL" || true)
+            if [ "$STATUS" = "200" ]; then
+              echo "Live Health Check PASSED: HTTP 200 received from $TARGET_URL"
+              exit 0
+            fi
+            echo "Waiting for live app at $TARGET_URL (attempt $i/30, status=$STATUS)..."
+            sleep 10
+          done
+          echo "Live Health Check FAILED: $TARGET_URL did not return HTTP 200 within timeout."
+          exit 1
