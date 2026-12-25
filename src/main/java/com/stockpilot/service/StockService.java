@@ -114,7 +114,7 @@ public class StockService {
         movement.setWarehouse(warehouse);
         movement.setZone(zone);
         movement.setMovementType(movementType);
-        movement.setQuantity(Math.abs(quantity));
+        movement.setQuantity(movementType == MovementType.ADJUSTMENT ? quantity : Math.abs(quantity));
         movement.setReferenceType("MANUAL");
         movement.setNote(note);
         movement.setCreatedBy(actor);

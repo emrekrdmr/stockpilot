@@ -1,70 +1,72 @@
 # StockPilot - Akıllı Depo ve Stok Yönetim Sistemi
 
-**StockPilot**, Java 23 ve Spring Boot 3.4.1 kullanılarak geliştirilmiş; depolar arası stok takibi, stok girişi ve kural tabanlı stok transferi işlemlerini yöneten, 4 katmanlı otomatik test piramidine (Unit, Integration, Selenium E2E, Gemini AI Test Agent) ve uçtan uca GitHub Actions CI/CD hattına sahip bir web uygulamasıdır.
+**StockPilot**, Java 23 ve Spring Boot 3.4.1 kullanılarak geliştirilmiş; 17 ilişkisel tablo, 18 Thymeleaf ekranı, 3 rol (`ADMIN`, `MANAGER`, `STAFF`), 4 katmanlı otomatik test piramidi (Unit, Integration, Headless Selenium E2E, Gemini AI Test Agent) ve uçtan uca GitHub Actions CI/CD hattına sahip kurumsal bir stok ve depo yönetim sistemidir.
 
 ---
 
 ## Mimari Yapı
 
-Uygulama temiz katmanlı mimari prensiplerine göre tasarlanmıştır:
-
-- **`com.stockpilot.model`**: JPA varlıkları (`Warehouse`, `Product`, `Stock`, `StockMovement`, `MovementType`).
-- **`com.stockpilot.repository`**: Spring Data JPA arayüzleri (`WarehouseRepository`, `ProductRepository`, `StockRepository`, `StockMovementRepository`).
-- **`com.stockpilot.service`**: İş kurallarını ve `@Transactional` bütünlüğünü yöneten `StockService` (sıfır/negatif miktar engeli, aynı depo transfer engeli, yetersiz stokta `InsufficientStockException`).
-- **`com.stockpilot.controller`**: Web isteklerini ve Thymeleaf form yönlendirmelerini yöneten `StockController`.
-- **`com.stockpilot.config`**: İlk açılışta `"Merkez Depo"`, `"Şube Depo"` ve örnek ürünleri yükleyen `DataInitializer`.
-- **`src/main/resources/templates/index.html`**: Bootstrap 5 tabanlı sade yönetim arayüzü.
+- **17 JPA Entity (`com.stockpilot.entity`)**: `Role`, `User`, `Warehouse`, `StorageZone`, `Category`, `UnitOfMeasure`, `Product`, `StockBalance`, `StockMovement`, `Supplier`, `Customer`, `PurchaseOrder`, `PurchaseOrderItem`, `SalesOrder`, `SalesOrderItem`, `Shipment`, `AuditLog` (`@Version` iyimser kilitleme ile).
+- **15 Spring MVC Controller (`com.stockpilot.controller`) & 18 Thymeleaf Ekranı (`src/main/resources/templates`)**:
+  - **Genel (Tüm Roller):** `login.html`, `dashboard.html`
+  - **Stok & Depo (Tüm Roller):** `stocks.html`, `stock-transfer.html` (`ADJUSTMENT` sadece `ADMIN`/`MANAGER`), `stock-movements.html`
+  - **Sipariş & Sevkiyat (Tüm Roller):** `purchase-orders.html`, `purchase-order-new.html`, `sales-orders.html`, `shipments.html` (onay ve iptal işlemleri sadece `ADMIN`/`MANAGER`)
+  - **Ana Veriler (`ADMIN` & `MANAGER`):** `products.html`, `product-form.html`, `categories.html`, `warehouses.html`, `zones.html`, `suppliers.html`, `customers.html`
+  - **Yönetim (`ADMIN`):** `users.html`, `audit-logs.html`
+- **Güvenlik ve Hata Yönetimi (`com.stockpilot.config`, `com.stockpilot.security`, `com.stockpilot.exception`)**: BCrypt şifreleme, `/h2-console/**` dahil `ADMIN` rol koruması, `@EnableMethodSecurity` ve `GlobalExceptionHandler`.
 
 ---
 
 ## Yerel Kurulum ve Çalıştırma
 
-Projede Maven Wrapper (`mvnw` / `mvnw.cmd`) bulunduğu için sisteminizde harici Maven kurulu olmasına gerek yoktur (JDK 23 yeterlidir).
-
 ```powershell
-# Uygulamayı çalıştır
+# Uygulamayı çalıştır (varsayılan port: 8080, yerel H2 dosya DB: ./data/stockpilotdb)
 .\mvnw.cmd spring-boot:run
 ```
 
-Uygulama başlatıldıktan sonra:
+Uygulama açıldığında örnek hesaplar (`DataInitializer` tarafından yüklenir):
+- `admin` / `admin123` (`ADMIN`)
+- `manager` / `manager123` (`MANAGER`)
+- `staff` / `staff123` (`STAFF`)
+
 - **Web Arayüzü:** `http://localhost:8080/`
-- **H2 Veritabanı Konsolu:** `http://localhost:8080/h2-console`
+- **H2 Veritabanı Konsolu (yalnızca `ADMIN`):** `http://localhost:8080/h2-console`
 
 ### Docker ile Çalıştırma
 
 ```bash
-./mvnw package -DskipTests
+mvn -B clean package -DskipTests
 docker build -t stockpilot:latest .
 docker run -p 8080:8080 stockpilot:latest
 ```
 
 ---
 
-## 4 Katmanlı Test Stratejisi
+## 4 Katmanlı Test Stratejisi (Toplam 77 Test)
 
-| Katman | Sınıf / Konum | Teknoloji | Çalıştırma Komutu |
-| :--- | :--- | :--- | :--- |
-| **1. Unit Tests** | `StockServiceUnitTest` | JUnit 5, Mockito | `.\mvnw.cmd test` |
-| **2. Integration Tests** | `StockServiceTest`, `StockControllerTest`, `StockIntegrationTest` | Spring Boot Test, MockMvc, H2 | `.\mvnw.cmd test` |
-| **3. Selenium E2E Tests** | `StockE2ETest` | Selenium 4, Headless Chrome | `.\mvnw.cmd test -Dtest=StockE2ETest` |
-| **4. AI Agent Tests** | `AiTestAgent`, `AiTestAgentTest` | Java `HttpClient`, Gemini API | `.\mvnw.cmd test -Dtest=AiTestAgentTest` |
+| Katman | Sınıflar | Sayı | Çalıştırma Komutu |
+| :--- | :--- | :---: | :--- |
+| **1. Unit Tests** | `StockServiceUnitTest`, `PurchaseOrderServiceUnitTest`, `SalesOrderServiceUnitTest`, `ShipmentServiceUnitTest`, `UserAndMasterDataUnitTest` | 42 | `mvn test -Dtest="*UnitTest,*IntegrationTest"` |
+| **2. Integration Tests** | `DataInitializationAndH2IntegrationTest`, `RoleAuthorizationIntegrationTest`, `EndToEndBusinessFlowIntegrationTest` | 24 | `mvn test -Dtest="*UnitTest,*IntegrationTest"` |
+| **3. Selenium E2E Tests** | `StockPilotFullE2ETest` (Headless Chrome, 18 ekran) | 10 | `mvn test -Dtest="*E2ETest"` |
+| **4. AI Agent Tests** | `AiTestAgentTest` (Java `HttpClient` + Gemini API) | 1 | `mvn test -Dtest=AiTestAgentTest` |
 
-> **Not:** `AiTestAgentTest` gerçek LLM API (`GEMINI_API_KEY`) gerektirir; anahtar tanımlı değilse veya API başarısız olursa `IllegalStateException` fırlatarak pipeline'ı durdurur. Başarılı koşumda proje köküne `ai-test-report.md` raporunu üretir.
+> **Not:** Testler `src/test/resources/application.properties` üzerinden izole bellek içi H2 (`jdbc:h2:mem:stockpilottest`) kullanır ve yerel `./data/stockpilotdb` veritabanını etkilemez.
 
 ---
 
-## CI/CD Pipeline Akışı (`.github/workflows/ci-cd.yml`)
+## CI/CD Pipeline ve GitHub Secrets (`.github/workflows/ci-cd.yml`)
 
 ```mermaid
 flowchart LR
     A["Push / PR (main)"] --> B["1. unit-and-integration-tests"]
     B -->|Surefire Artifact| C["2. e2e-tests (Headless Chrome)"]
-    C --> D["3. ai-agent-tests (Gemini API)"]
-    D -->|ai-test-report.md| E["4. build-and-deploy (Push to main)"]
-    E --> F["JAR + Docker Build & HTTP 200 Check + Cloud Hook"]
+    C -->|E2E Surefire Artifact| D["3. ai-agent-tests (Gemini API)"]
+    D -->|target/ai-test-report.md| E["4. build-and-deploy (Push to main)"]
+    E --> F["JAR + Docker Build & HTTP 200 + Render Deploy & Health Check"]
 ```
 
-1. **`unit-and-integration-tests`**: `./mvnw test` ile 16 Unit/Integration testini çalıştırır ve `target/surefire-reports/` çıktısını artifact olarak yükler.
-2. **`e2e-tests`**: Google Chrome kurulumu sonrası `./mvnw test -Dtest=StockE2ETest` ile 3 gerçek tarayıcı E2E senaryosunu doğrular.
-3. **`ai-agent-tests`**: İlk aşamadaki Surefire raporlarını indirir, `GEMINI_API_KEY` secret'ı ile `./mvnw test -Dtest=AiTestAgentTest` çalıştırır ve üretilen `ai-test-report.md` dosyasını artifact olarak yayınlar.
-4. **`build-and-deploy`**: Yalnızca `main` dalına yapılan `push` işlemlerinde çalışır; `./mvnw package -DskipTests` ile JAR üretir, `Dockerfile` ile imaj oluşturur, konteyneri ayağa kaldırıp `http://localhost:8080/` üzerinden `HTTP 200` sağlık kontrolü yapar ve `RENDER_DEPLOY_HOOK_URL` tanımlıysa bulut dağıtımını tetikler.
+Gerekli GitHub Repository Secrets:
+- `GEMINI_API_KEY`: `AiTestAgentTest` için Google Gemini API anahtarı (eksik veya `CRITICAL_FAILURE` durumunda pipeline durur).
+- `RENDER_DEPLOY_HOOK`: Render.com dağıtım tetikleyici URL'si.
+- `APP_URL`: Canlı Render uygulamasının kök URL'si (`/login` üzerinden 20 denemeli `curl` sağlık kontrolü için).

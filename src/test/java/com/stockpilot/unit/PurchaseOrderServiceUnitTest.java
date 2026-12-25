@@ -188,6 +188,33 @@ class PurchaseOrderServiceUnitTest {
     }
 
     @Test
+    void receivePurchaseOrder_throwsWhenProductIsInactive() {
+        product.setActive(false);
+
+        PurchaseOrder po = new PurchaseOrder();
+        po.setId(1L);
+        po.setPoNumber("PO-INACTIVE");
+        po.setSupplier(supplier);
+        po.setWarehouse(warehouse);
+        po.setStatus(PurchaseOrderStatus.APPROVED);
+
+        PurchaseOrderItem item = new PurchaseOrderItem();
+        item.setPurchaseOrder(po);
+        item.setProduct(product);
+        item.setZone(zone);
+        item.setOrderedQty(5);
+        po.getItems().add(item);
+
+        when(purchaseOrderRepository.findById(1L)).thenReturn(Optional.of(po));
+
+        assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(1L, "manager"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Pasif ürün");
+
+        verify(stockBalanceRepository, never()).save(any());
+    }
+
+    @Test
     void cancelPurchaseOrder_throwsWhenAlreadyReceived() {
         PurchaseOrder po = new PurchaseOrder();
         po.setId(1L);

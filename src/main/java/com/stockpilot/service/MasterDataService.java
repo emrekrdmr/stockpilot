@@ -94,7 +94,15 @@ public class MasterDataService {
         if (!warehouse.isActive()) {
             throw new BusinessRuleException("Pasif depoya raf/bölge eklenemez: " + warehouse.getName());
         }
-        StorageZone zone = (id != null) ? findZoneById(id) : new StorageZone();
+        StorageZone zone;
+        if (id != null) {
+            zone = findZoneById(id);
+            if (!zone.getWarehouse().getId().equals(warehouseId)) {
+                throw new BusinessRuleException("Mevcut bir raf/bölgenin bağlı olduğu depo değiştirilemez.");
+            }
+        } else {
+            zone = new StorageZone();
+        }
         zone.setWarehouse(warehouse);
         zone.setZoneCode(zoneCode);
         zone.setZoneType(zoneType);

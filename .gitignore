@@ -1,5 +1,6 @@
 # Build & Test Outputs
 target/
+data/
 ai-test-report.md
 
 # Environment & Secrets

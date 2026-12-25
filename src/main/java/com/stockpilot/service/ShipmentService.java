@@ -43,6 +43,7 @@ public class ShipmentService {
         }
         User actor = getActor(actorUsername);
         SalesOrder so = shipment.getSalesOrder();
+        validateOrderEntitiesActive(so);
         LocalDateTime now = LocalDateTime.now();
 
         for (SalesOrderItem item : so.getItems()) {
@@ -181,6 +182,23 @@ public class ShipmentService {
         auditLogService.log(actor.getUsername(), "CANCEL_SHIPMENT", "Shipment", saved.getId(),
                 "Sevkiyat ve bağlı satış siparişi iptal edildi: " + saved.getShipmentNo());
         return saved;
+    }
+
+    private void validateOrderEntitiesActive(SalesOrder so) {
+        if (so.getCustomer() != null && !so.getCustomer().isActive()) {
+            throw new BusinessRuleException("Pasif müşteri sevkiyatı yapılamaz: " + so.getCustomer().getName());
+        }
+        if (so.getWarehouse() != null && !so.getWarehouse().isActive()) {
+            throw new BusinessRuleException("Pasif depo üzerinden sevkiyat yapılamaz: " + so.getWarehouse().getCode());
+        }
+        for (SalesOrderItem item : so.getItems()) {
+            if (!item.getProduct().isActive()) {
+                throw new BusinessRuleException("Pasif ürün sevk edilemez: " + item.getProduct().getSku());
+            }
+            if (!item.getZone().isActive()) {
+                throw new BusinessRuleException("Pasif raf/bölgeden sevkiyat yapılamaz: " + item.getZone().getZoneCode());
+            }
+        }
     }
 
     private User getActor(String actorUsername) {

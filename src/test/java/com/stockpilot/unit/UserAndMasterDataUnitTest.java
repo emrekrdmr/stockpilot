@@ -125,6 +125,31 @@ class UserAndMasterDataUnitTest {
     }
 
     @Test
+    void saveZone_throwsWhenChangingWarehouseOfExistingZone() {
+        Warehouse wh1 = new Warehouse();
+        wh1.setId(1L);
+        wh1.setActive(true);
+
+        Warehouse wh2 = new Warehouse();
+        wh2.setId(2L);
+        wh2.setActive(true);
+
+        com.stockpilot.entity.StorageZone existingZone = new com.stockpilot.entity.StorageZone();
+        existingZone.setId(50L);
+        existingZone.setWarehouse(wh1);
+        existingZone.setZoneCode("Z-1");
+
+        when(warehouseRepository.findById(2L)).thenReturn(Optional.of(wh2));
+        when(storageZoneRepository.findById(50L)).thenReturn(Optional.of(existingZone));
+
+        assertThatThrownBy(() -> masterDataService.saveZone(50L, 2L, "Z-1", ZoneType.DRY, "admin"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("depo değiştirilemez");
+
+        verify(storageZoneRepository, never()).save(any());
+    }
+
+    @Test
     void toggleProductActive_updatesStatusAndWritesAuditLog() {
         com.stockpilot.entity.Product p = new com.stockpilot.entity.Product();
         p.setId(1L);

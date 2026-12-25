@@ -42,4 +42,7 @@ public class Shipment {
 
     @Column(name = "shipped_at")
     private LocalDateTime shippedAt;
+
+    @Version
+    private Long version;
 }

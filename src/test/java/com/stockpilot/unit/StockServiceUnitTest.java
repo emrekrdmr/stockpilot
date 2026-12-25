@@ -184,6 +184,27 @@ class StockServiceUnitTest {
     }
 
     @Test
+    void recordManualMovement_adjustment_savesSignedNegativeQuantityInMovement() {
+        mockCommonLookups(wh1, zone1);
+        StockBalance balance = new StockBalance();
+        balance.setProduct(product);
+        balance.setWarehouse(wh1);
+        balance.setZone(zone1);
+        balance.setQuantity(20);
+        balance.setReservedQuantity(0);
+
+        when(stockBalanceRepository.findByProductIdAndWarehouseIdAndZoneId(1L, 1L, 10L))
+                .thenReturn(Optional.of(balance));
+        when(stockMovementRepository.save(any(StockMovement.class))).thenAnswer(i -> i.getArgument(0));
+
+        StockMovement result = stockService.recordManualMovement(
+                1L, 1L, 10L, MovementType.ADJUSTMENT, -7, "Kayıp sayım", "manager");
+
+        assertThat(result.getQuantity()).isEqualTo(-7);
+        assertThat(balance.getQuantity()).isEqualTo(13);
+    }
+
+    @Test
     void recordManualMovement_adjustment_throwsWhenNegativeExceedsAvailable() {
         mockCommonLookups(wh1, zone1);
         StockBalance balance = new StockBalance();

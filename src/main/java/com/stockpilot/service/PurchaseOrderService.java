@@ -111,6 +111,7 @@ public class PurchaseOrderService {
         if (po.getStatus() != PurchaseOrderStatus.DRAFT) {
             throw new BusinessRuleException("Yalnızca DRAFT durumundaki satın alma siparişleri onaylanabilir.");
         }
+        validateOrderEntitiesActive(po);
         User actor = getActor(actorUsername);
         po.setStatus(PurchaseOrderStatus.APPROVED);
         po.setApprovedBy(actor);
@@ -126,6 +127,7 @@ public class PurchaseOrderService {
         if (po.getStatus() != PurchaseOrderStatus.APPROVED) {
             throw new BusinessRuleException("Yalnızca APPROVED durumundaki satın alma siparişleri için mal kabulü yapılabilir.");
         }
+        validateOrderEntitiesActive(po);
         User actor = getActor(actorUsername);
         LocalDateTime now = LocalDateTime.now();
 
@@ -187,6 +189,23 @@ public class PurchaseOrderService {
         auditLogService.log(actor.getUsername(), "CANCEL_PO", "PurchaseOrder", saved.getId(),
                 "Satın alma siparişi iptal edildi: " + saved.getPoNumber());
         return saved;
+    }
+
+    private void validateOrderEntitiesActive(PurchaseOrder po) {
+        if (po.getSupplier() != null && !po.getSupplier().isActive()) {
+            throw new BusinessRuleException("Pasif tedarikçi ile işlem yapılamaz: " + po.getSupplier().getName());
+        }
+        if (po.getWarehouse() != null && !po.getWarehouse().isActive()) {
+            throw new BusinessRuleException("Pasif depo ile işlem yapılamaz: " + po.getWarehouse().getCode());
+        }
+        for (PurchaseOrderItem item : po.getItems()) {
+            if (!item.getProduct().isActive()) {
+                throw new BusinessRuleException("Pasif ürün ile işlem yapılamaz: " + item.getProduct().getSku());
+            }
+            if (!item.getZone().isActive()) {
+                throw new BusinessRuleException("Pasif raf/bölge ile işlem yapılamaz: " + item.getZone().getZoneCode());
+            }
+        }
     }
 
     private User getActor(String actorUsername) {

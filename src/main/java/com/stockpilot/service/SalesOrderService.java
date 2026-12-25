@@ -107,6 +107,7 @@ public class SalesOrderService {
         if (so.getStatus() != SalesOrderStatus.DRAFT) {
             throw new BusinessRuleException("Yalnızca DRAFT durumundaki satış siparişleri onaylanabilir.");
         }
+        validateOrderEntitiesActive(so);
         User actor = getActor(actorUsername);
         LocalDateTime now = LocalDateTime.now();
 
@@ -194,6 +195,23 @@ public class SalesOrderService {
         auditLogService.log(actor.getUsername(), "CANCEL_SO", "SalesOrder", saved.getId(),
                 "Satış siparişi iptal edildi: " + saved.getSoNumber());
         return saved;
+    }
+
+    private void validateOrderEntitiesActive(SalesOrder so) {
+        if (so.getCustomer() != null && !so.getCustomer().isActive()) {
+            throw new BusinessRuleException("Pasif müşteri ile işlem yapılamaz: " + so.getCustomer().getName());
+        }
+        if (so.getWarehouse() != null && !so.getWarehouse().isActive()) {
+            throw new BusinessRuleException("Pasif depo ile işlem yapılamaz: " + so.getWarehouse().getCode());
+        }
+        for (SalesOrderItem item : so.getItems()) {
+            if (!item.getProduct().isActive()) {
+                throw new BusinessRuleException("Pasif ürün ile işlem yapılamaz: " + item.getProduct().getSku());
+            }
+            if (!item.getZone().isActive()) {
+                throw new BusinessRuleException("Pasif raf/bölge ile işlem yapılamaz: " + item.getZone().getZoneCode());
+            }
+        }
     }
 
     private User getActor(String actorUsername) {
