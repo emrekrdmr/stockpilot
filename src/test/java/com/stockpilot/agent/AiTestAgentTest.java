@@ -25,8 +25,9 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 class AiTestAgentTest {
 
-    private static final String GEMINI_ENDPOINT =
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+    private static final String DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+    private static final String GEMINI_ENDPOINT_TEMPLATE =
+            "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent";
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -70,8 +71,12 @@ class AiTestAgentTest {
                 .connectTimeout(Duration.ofSeconds(15))
                 .build();
 
+        String envModel = System.getenv("GEMINI_MODEL");
+        String model = (envModel != null && !envModel.isBlank()) ? envModel.trim() : DEFAULT_GEMINI_MODEL;
+        String endpoint = GEMINI_ENDPOINT_TEMPLATE.formatted(model);
+
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(GEMINI_ENDPOINT))
+                .uri(URI.create(endpoint))
                 .timeout(Duration.ofSeconds(60))
                 .header("Content-Type", "application/json")
                 .header("x-goog-api-key", apiKey.trim())
