@@ -8,6 +8,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -29,8 +30,28 @@ class StockControllerTest {
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("StockPilot")))
+                .andExpect(content().string(containsString("Depo Saha Operasyon Özeti (STAFF)")))
                 .andExpect(content().string(containsString("Merkez Depo")))
-                .andExpect(content().string(containsString("Şube Depo")));
+                .andExpect(content().string(containsString("Şube Depo")))
+                .andExpect(content().string(not(containsString("action=\"/stocks/transfer\""))));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminDashboardRendersAdminMetricsOnly() throws Exception {
+        mockMvc.perform(get("/dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Sistem &amp; Altyapı Özeti (ADMIN)")))
+                .andExpect(content().string(containsString("Tüm Logları Gör")));
+    }
+
+    @Test
+    @WithMockUser(roles = "MANAGER")
+    void managerDashboardRendersManagerMetricsOnly() throws Exception {
+        mockMvc.perform(get("/dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Katalog &amp; Ticari Planlama Özeti (MANAGER)")))
+                .andExpect(content().string(containsString("Toplam Stok Değeri")));
     }
 
     @Test
