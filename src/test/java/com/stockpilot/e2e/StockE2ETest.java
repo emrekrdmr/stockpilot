@@ -53,40 +53,181 @@ class StockE2ETest {
         }
     }
 
-    private String baseUrl() {
-        return "http://localhost:" + port + "/";
+    private String url(String path) {
+        return "http://localhost:" + port + path;
     }
 
-    private void loginAsAdmin() {
-        driver.get("http://localhost:" + port + "/login");
+    private void loginAs(String username, String password) {
+        driver.get(url("/login"));
         wait.until(ExpectedConditions.presenceOfElementLocated(By.id("username")));
-        driver.findElement(By.id("username")).sendKeys("admin");
-        driver.findElement(By.id("password")).sendKeys("admin123");
+        driver.findElement(By.id("username")).sendKeys(username);
+        driver.findElement(By.id("password")).sendKeys(password);
         driver.findElement(By.cssSelector("button[type='submit']")).click();
-        wait.until(ExpectedConditions.presenceOfElementLocated(By.id("sourceWarehouse")));
+        wait.until(ExpectedConditions.not(ExpectedConditions.urlContains("/login")));
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.cssSelector("form[action='/logout']")));
     }
 
     @Test
     @Order(1)
-    void homePageDisplaysTitleAndSeededWarehouses() {
-        loginAsAdmin();
+    void invalidLoginShowsErrorMessage() {
+        driver.get(url("/login"));
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.id("username")));
+        driver.findElement(By.id("username")).sendKeys("wronguser");
+        driver.findElement(By.id("password")).sendKeys("wrongpass");
+        driver.findElement(By.cssSelector("button[type='submit']")).click();
 
-        wait.until(ExpectedConditions.titleContains("StockPilot"));
-        assertThat(driver.getTitle()).isEqualTo("StockPilot - Akıllı Depo ve Stok Yönetim Sistemi");
-
-        String pageSource = driver.getPageSource();
-        assertThat(pageSource).contains("Merkez Depo");
-        assertThat(pageSource).contains("Şube Depo");
-        assertThat(pageSource).contains("SP-1001");
-        assertThat(pageSource).contains("50 adet");
-        assertThat(pageSource).contains("10 adet");
+        WebElement errorAlert = wait.until(
+                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-danger"))
+        );
+        assertThat(driver.getCurrentUrl()).contains("/login");
+        assertThat(errorAlert.getText()).contains("Geçersiz");
     }
 
     @Test
     @Order(2)
-    void validStockTransferViaUiShowsSuccessAlertAndUpdatesStockTable() {
-        loginAsAdmin();
+    void adminDashboardHasNoFormsAndAdminScreensLoad() {
+        loginAs("admin", "admin123");
 
+        String homeSource = driver.getPageSource();
+        assertThat(homeSource).contains("Sistem &amp; Altyapı Özeti (ADMIN)");
+        assertThat(driver.findElements(By.cssSelector("form[action='/stocks/transfer']"))).isEmpty();
+        assertThat(driver.findElements(By.cssSelector("form[action='/stocks/in']"))).isEmpty();
+
+        for (String path : new String[]{"/users", "/warehouses", "/shelves", "/audit-logs"}) {
+            driver.get(url(path));
+            wait.until(ExpectedConditions.presenceOfElementLocated(By.tagName("table")));
+            assertThat(driver.findElements(By.tagName("table"))).isNotEmpty();
+        }
+    }
+
+    @Test
+    @Order(3)
+    void adminCanCreateShelfOnShelvesPage() {
+        loginAs("admin", "admin123");
+        driver.get(url("/shelves"));
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.name("code")));
+
+        driver.findElement(By.name("code")).sendKeys("E2E-R-99");
+        driver.findElement(By.name("zone")).sendKeys("Z Blok");
+        driver.findElement(By.name("capacity")).sendKeys("175");
+        driver.findElement(By.cssSelector("form[action='/shelves'] button[type='submit']")).click();
+
+        WebElement successAlert = wait.until(
+                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
+        assertThat(successAlert.getText()).contains("Raf başarıyla eklendi.");
+        assertThat(driver.getPageSource()).contains("E2E-R-99");
+    }
+
+    @Test
+    @Order(4)
+    void adminIsForbiddenFromProductsAndCommercialPages() {
+        loginAs("admin", "admin123");
+
+        for (String forbiddenPath : new String[]{"/products", "/categories", "/suppliers", "/stocks", "/movements"}) {
+            driver.get(url(forbiddenPath));
+            assertThat(driver.getPageSource()).containsAnyOf("403", "Forbidden", "Whitelabel Error Page");
+        }
+    }
+
+    @Test
+    @Order(5)
+    void managerDashboardAndCatalogSupplierCreationWork() {
+        loginAs("manager", "manager123");
+        assertThat(driver.getPageSource()).contains("Katalog &amp; Ticari Planlama Özeti (MANAGER)");
+        assertThat(driver.findElements(By.cssSelector("form[action='/stocks/transfer']"))).isEmpty();
+
+        driver.get(url("/categories"));
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.name("name")));
+        driver.findElement(By.name("name")).sendKeys("E2E Kategori");
+        driver.findElement(By.name("description")).sendKeys("Selenium");
+        driver.findElement(By.cssSelector("form[action='/categories'] button[type='submit']")).click();
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
+        assertThat(driver.getPageSource()).contains("E2E Kategori");
+
+        driver.get(url("/suppliers"));
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.name("name")));
+        driver.findElement(By.name("name")).sendKeys("E2E Tedarikçi A.Ş.");
+        driver.findElement(By.name("contactEmail")).sendKeys("e2e@tedarik.com");
+        driver.findElement(By.cssSelector("form[action='/suppliers'] button[type='submit']")).click();
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
+        assertThat(driver.getPageSource()).contains("E2E Tedarikçi A.Ş.");
+    }
+
+    @Test
+    @Order(6)
+    void managerCanCreateAndApprovePurchaseOrder() {
+        loginAs("manager", "manager123");
+        driver.get(url("/purchase-orders"));
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.name("orderNumber")));
+
+        driver.findElement(By.name("orderNumber")).sendKeys("PO-E2E-101");
+        new Select(driver.findElement(By.name("status"))).selectByValue("PENDING");
+        driver.findElement(By.name("totalAmount")).sendKeys("1500.00");
+        driver.findElement(By.cssSelector("form[action='/purchase-orders'] button[type='submit']")).click();
+
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
+        assertThat(driver.getPageSource()).contains("PO-E2E-101");
+
+        WebElement approveBtn = driver.findElement(By.xpath(
+                "//tr[td/code[text()='PO-E2E-101']]//form[contains(@action,'/approve')]/button"));
+        approveBtn.click();
+
+        WebElement approvedAlert = wait.until(
+                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
+        assertThat(approvedAlert.getText()).contains("APPROVED");
+    }
+
+    @Test
+    @Order(7)
+    void managerCanCreateAndApproveSalesOrder() {
+        loginAs("manager", "manager123");
+        driver.get(url("/sales-orders"));
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.name("orderNumber")));
+
+        driver.findElement(By.name("orderNumber")).sendKeys("SO-E2E-101");
+        new Select(driver.findElement(By.name("status"))).selectByValue("DRAFT");
+        driver.findElement(By.name("totalAmount")).sendKeys("3200.00");
+        driver.findElement(By.cssSelector("form[action='/sales-orders'] button[type='submit']")).click();
+
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
+        assertThat(driver.getPageSource()).contains("SO-E2E-101");
+
+        WebElement approveBtn = driver.findElement(By.xpath(
+                "//tr[td/code[text()='SO-E2E-101']]//form[contains(@action,'/approve')]/button"));
+        approveBtn.click();
+
+        WebElement confirmedAlert = wait.until(
+                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
+        assertThat(confirmedAlert.getText()).contains("CONFIRMED");
+    }
+
+    @Test
+    @Order(8)
+    void managerAllowedScreensLoadWithoutErrors() {
+        loginAs("manager", "manager123");
+        for (String path : new String[]{"/products", "/brands", "/customers", "/audits", "/stocks", "/movements"}) {
+            driver.get(url(path));
+            wait.until(ExpectedConditions.presenceOfElementLocated(By.tagName("table")));
+            assertThat(driver.findElements(By.tagName("table"))).isNotEmpty();
+        }
+    }
+
+    @Test
+    @Order(9)
+    void staffDashboardHasShortcutsAndNoForms() {
+        loginAs("staff", "staff123");
+        String pageSource = driver.getPageSource();
+        assertThat(pageSource).contains("Depo Saha Operasyon Özeti (STAFF)");
+        assertThat(pageSource).contains("Merkez Depo");
+        assertThat(pageSource).contains("Şube Depo");
+        assertThat(driver.findElements(By.cssSelector("form[action='/stocks/transfer']"))).isEmpty();
+    }
+
+    @Test
+    @Order(10)
+    void staffCanTransferStockOnMovementsPage() {
+        loginAs("staff", "staff123");
+        driver.get(url("/movements"));
         wait.until(ExpectedConditions.presenceOfElementLocated(By.id("sourceWarehouse")));
 
         new Select(driver.findElement(By.id("sourceWarehouse"))).selectByVisibleText("Merkez Depo");
@@ -101,20 +242,21 @@ class StockE2ETest {
         driver.findElement(By.cssSelector("form[action='/stocks/transfer'] button[type='submit']")).click();
 
         WebElement successAlert = wait.until(
-                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success"))
-        );
+                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
         assertThat(successAlert.getText()).contains("Depolar arası stok transferi başarıyla gerçekleştirildi.");
 
-        String pageSource = driver.getPageSource();
-        assertThat(pageSource).contains("45 adet");
-        assertThat(pageSource).contains("15 adet");
+        driver.get(url("/stocks"));
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.tagName("table")));
+        String stocksSource = driver.getPageSource();
+        assertThat(stocksSource).contains("45 adet");
+        assertThat(stocksSource).contains("15 adet");
     }
 
     @Test
-    @Order(3)
-    void insufficientStockTransferViaUiShowsDangerAlert() {
-        loginAsAdmin();
-
+    @Order(11)
+    void staffInsufficientStockTransferShowsDangerAlert() {
+        loginAs("staff", "staff123");
+        driver.get(url("/movements"));
         wait.until(ExpectedConditions.presenceOfElementLocated(By.id("sourceWarehouse")));
 
         new Select(driver.findElement(By.id("sourceWarehouse"))).selectByVisibleText("Şube Depo");
@@ -129,16 +271,15 @@ class StockE2ETest {
         driver.findElement(By.cssSelector("form[action='/stocks/transfer'] button[type='submit']")).click();
 
         WebElement dangerAlert = wait.until(
-                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-danger"))
-        );
+                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-danger")));
         assertThat(dangerAlert.getText()).contains("Yetersiz stok!");
     }
 
     @Test
-    @Order(4)
-    void stockOutViaUiDecreasesStockAndLogsOutMovement() {
-        loginAsAdmin();
-
+    @Order(12)
+    void staffCanRemoveStockOnMovementsPage() {
+        loginAs("staff", "staff123");
+        driver.get(url("/movements"));
         wait.until(ExpectedConditions.presenceOfElementLocated(By.id("outWarehouse")));
 
         new Select(driver.findElement(By.id("outWarehouse"))).selectByVisibleText("Merkez Depo (İstanbul)");
@@ -152,119 +293,63 @@ class StockE2ETest {
         driver.findElement(By.cssSelector("form[action='/stocks/out'] button[type='submit']")).click();
 
         WebElement successAlert = wait.until(
-                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success"))
-        );
+                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
         assertThat(successAlert.getText()).contains("Stok çıkışı başarıyla tamamlandı.");
+        assertThat(driver.getPageSource()).contains("OUT");
 
-        String pageSource = driver.getPageSource();
-        assertThat(pageSource).contains("42 adet");
-        assertThat(pageSource).contains("OUT");
-    }
-
-    private void loginAs(String username, String password) {
-        driver.get("http://localhost:" + port + "/login");
-        wait.until(ExpectedConditions.presenceOfElementLocated(By.id("username")));
-        driver.findElement(By.id("username")).sendKeys(username);
-        driver.findElement(By.id("password")).sendKeys(password);
-        driver.findElement(By.cssSelector("button[type='submit']")).click();
-        wait.until(ExpectedConditions.presenceOfElementLocated(By.id("sourceWarehouse")));
-    }
-
-    private void assertScreenLoads(String path, String expectedTitlePart) {
-        loginAsAdmin();
-        driver.get("http://localhost:" + port + path);
-        wait.until(ExpectedConditions.titleContains(expectedTitlePart));
+        driver.get(url("/stocks"));
         wait.until(ExpectedConditions.presenceOfElementLocated(By.tagName("table")));
-        assertThat(driver.getTitle()).contains(expectedTitlePart);
-        assertThat(driver.findElements(By.tagName("table"))).isNotEmpty();
+        assertThat(driver.getPageSource()).contains("42 adet");
     }
 
     @Test
-    @Order(5)
-    void invalidLoginShowsErrorMessage() {
-        driver.get("http://localhost:" + port + "/login");
-        wait.until(ExpectedConditions.presenceOfElementLocated(By.id("username")));
-        driver.findElement(By.id("username")).sendKeys("wronguser");
-        driver.findElement(By.id("password")).sendKeys("wrongpass");
-        driver.findElement(By.cssSelector("button[type='submit']")).click();
+    @Order(13)
+    void staffCanReceiveApprovedPurchaseOrderOnMovementsPage() {
+        loginAs("staff", "staff123");
+        driver.get(url("/movements"));
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//form[contains(@action,'/receive')]/button")));
 
-        WebElement errorAlert = wait.until(
-                ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-danger"))
-        );
-        assertThat(driver.getCurrentUrl()).contains("/login");
-        assertThat(errorAlert.getText()).contains("Geçersiz");
-    }
-
-    @Test @Order(6) void warehousesScreenLoads() { assertScreenLoads("/warehouses", "Depo Yönetimi"); }
-    @Test @Order(7) void productsScreenLoads() { assertScreenLoads("/products", "Ürün Kataloğu"); }
-    @Test @Order(8) void stocksScreenLoads() { assertScreenLoads("/stocks", "Anlık Stok Durumu"); }
-    @Test @Order(9) void movementsScreenLoads() { assertScreenLoads("/movements", "Stok Hareket Geçmişi"); }
-    @Test @Order(10) void categoriesScreenLoads() { assertScreenLoads("/categories", "Kategori Yönetimi"); }
-    @Test @Order(11) void brandsScreenLoads() { assertScreenLoads("/brands", "Marka Yönetimi"); }
-    @Test @Order(12) void suppliersScreenLoads() { assertScreenLoads("/suppliers", "Tedarikçi Yönetimi"); }
-    @Test @Order(13) void customersScreenLoads() { assertScreenLoads("/customers", "Müşteri Yönetimi"); }
-    @Test @Order(14) void shelvesScreenLoads() { assertScreenLoads("/shelves", "Depo Raf"); }
-    @Test @Order(15) void purchaseOrdersScreenLoads() { assertScreenLoads("/purchase-orders", "Satın Alma Siparişleri"); }
-    @Test @Order(16) void salesOrdersScreenLoads() { assertScreenLoads("/sales-orders", "Satış Siparişleri"); }
-    @Test @Order(17) void shipmentsScreenLoads() { assertScreenLoads("/shipments", "Sevkiyat"); }
-    @Test @Order(18) void auditsScreenLoads() { assertScreenLoads("/audits", "Depo Sayım"); }
-    @Test @Order(19) void usersScreenLoads() { assertScreenLoads("/users", "Kullanıcı"); }
-    @Test @Order(20) void auditLogsScreenLoads() { assertScreenLoads("/audit-logs", "Sistem İşlem Logları"); }
-
-    @Test
-    @Order(21)
-    void createCategoryViaUiShowsInTable() {
-        loginAsAdmin();
-        driver.get("http://localhost:" + port + "/categories");
-        wait.until(ExpectedConditions.presenceOfElementLocated(By.name("name")));
-        driver.findElement(By.name("name")).sendKeys("E2E Kategori");
-        driver.findElement(By.name("description")).sendKeys("Selenium ile eklendi");
-        driver.findElement(By.cssSelector("form[action='/categories'] button[type='submit']")).click();
+        driver.findElement(By.xpath("//form[contains(@action,'/receive')]/button")).click();
 
         WebElement successAlert = wait.until(
                 ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
-        assertThat(successAlert.getText()).contains("Kategori eklendi.");
-        assertThat(driver.getPageSource()).contains("E2E Kategori");
+        assertThat(successAlert.getText()).contains("Sipariş teslim alındı");
     }
 
     @Test
-    @Order(22)
-    void createSupplierViaUiShowsInTable() {
-        loginAsAdmin();
-        driver.get("http://localhost:" + port + "/suppliers");
-        wait.until(ExpectedConditions.presenceOfElementLocated(By.name("name")));
-        driver.findElement(By.name("name")).sendKeys("E2E Tedarikçi A.Ş.");
-        driver.findElement(By.name("contactEmail")).sendKeys("e2e@tedarik.com");
-        driver.findElement(By.cssSelector("form[action='/suppliers'] button[type='submit']")).click();
+    @Order(14)
+    void staffCanCreateAndDeliverShipmentOnShipmentsPage() {
+        loginAs("staff", "staff123");
+        driver.get(url("/shipments"));
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.name("trackingNumber")));
 
-        WebElement successAlert = wait.until(
+        driver.findElement(By.name("trackingNumber")).sendKeys("TRK-E2E-101");
+        driver.findElement(By.name("carrier")).sendKeys("Sürat Kargo");
+        driver.findElement(By.cssSelector("form[action='/shipments'] button[type='submit']")).click();
+
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
+        assertThat(driver.getPageSource()).contains("TRK-E2E-101");
+
+        // PREPARING -> IN_TRANSIT
+        driver.findElement(By.xpath(
+                "//tr[td/code[text()='TRK-E2E-101']]//form[contains(@action,'/status')]/button")).click();
+        WebElement inTransitAlert = wait.until(
                 ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
-        assertThat(successAlert.getText()).contains("Tedarikçi eklendi.");
-        assertThat(driver.getPageSource()).contains("E2E Tedarikçi A.Ş.");
-    }
+        assertThat(inTransitAlert.getText()).contains("IN_TRANSIT");
 
-    @Test
-    @Order(23)
-    void createShelfViaUiShowsInTable() {
-        loginAsAdmin();
-        driver.get("http://localhost:" + port + "/shelves");
-        wait.until(ExpectedConditions.presenceOfElementLocated(By.name("code")));
-        driver.findElement(By.name("code")).sendKeys("E2E-R-99");
-        driver.findElement(By.name("zone")).sendKeys("Z Blok");
-        driver.findElement(By.name("capacity")).sendKeys("175");
-        driver.findElement(By.cssSelector("form[action='/shelves'] button[type='submit']")).click();
-
-        WebElement successAlert = wait.until(
+        // IN_TRANSIT -> DELIVERED
+        driver.findElement(By.xpath(
+                "//tr[td/code[text()='TRK-E2E-101']]//form[contains(@action,'/status')]/button")).click();
+        WebElement deliveredAlert = wait.until(
                 ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".alert.alert-success")));
-        assertThat(successAlert.getText()).contains("Raf başarıyla eklendi.");
-        assertThat(driver.getPageSource()).contains("E2E-R-99");
+        assertThat(deliveredAlert.getText()).contains("DELIVERED");
     }
 
     @Test
-    @Order(24)
+    @Order(15)
     void staffUserCannotAccessAdminUsersPage() {
         loginAs("staff", "staff123");
-        driver.get("http://localhost:" + port + "/users");
+        driver.get(url("/users"));
 
         String pageSource = driver.getPageSource();
         assertThat(pageSource).containsAnyOf("403", "Forbidden", "Whitelabel Error Page");
