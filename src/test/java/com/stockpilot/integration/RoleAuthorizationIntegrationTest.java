@@ -29,6 +29,7 @@ class RoleAuthorizationIntegrationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private PurchaseOrderService purchaseOrderService;
     @Autowired private SalesOrderService salesOrderService;
+    @Autowired private ShipmentRepository shipmentRepository;
     @Autowired private SupplierRepository supplierRepository;
     @Autowired private CustomerRepository customerRepository;
     @Autowired private WarehouseRepository warehouseRepository;
@@ -89,7 +90,22 @@ class RoleAuthorizationIntegrationTest {
         mockMvc.perform(post("/purchase-orders/" + po.getId() + "/approve").with(csrf()))
                 .andExpect(status().isForbidden());
 
+        mockMvc.perform(post("/purchase-orders/" + po.getId() + "/cancel").with(csrf()))
+                .andExpect(status().isForbidden());
+
         mockMvc.perform(post("/sales-orders/" + so.getId() + "/approve").with(csrf()))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/sales-orders/" + so.getId() + "/cancel").with(csrf()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "staff", roles = {"STAFF"})
+    void staffCannotCancelShipment() throws Exception {
+        Long shipmentId = shipmentRepository.findAll().get(0).getId();
+
+        mockMvc.perform(post("/shipments/" + shipmentId + "/cancel").with(csrf()))
                 .andExpect(status().isForbidden());
     }
 
