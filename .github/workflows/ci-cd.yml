@@ -59,6 +59,14 @@ jobs:
       - name: Run Selenium E2E Tests
         run: ./mvnw test -Dtest="*E2ETest"
 
+      - name: Upload E2E Surefire Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-surefire-reports
+          path: target/surefire-reports/
+          if-no-files-found: warn
+
   ai-agent-tests:
     name: 3. AI Test Agent (Gemini)
     runs-on: ubuntu-latest
@@ -80,6 +88,12 @@ jobs:
           name: surefire-reports
           path: target/surefire-reports/
 
+      - name: Download E2E Surefire Reports from Stage 2
+        uses: actions/download-artifact@v4
+        with:
+          name: e2e-surefire-reports
+          path: target/surefire-reports/
+
       - name: Grant execute permission for mvnw
         run: chmod +x mvnw
 
@@ -93,7 +107,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ai-test-report
-          path: ai-test-report.md
+          path: target/ai-test-report.md
           if-no-files-found: warn
 
   build-and-deploy:
@@ -165,14 +179,14 @@ jobs:
           TARGET_URL="${APP_URL%/}/login"
           echo "Waiting 15s for Render deployment to start..."
           sleep 15
-          for i in $(seq 1 30); do
+          for i in $(seq 1 20); do
             STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$TARGET_URL" || true)
             if [ "$STATUS" = "200" ]; then
               echo "Live Health Check PASSED: HTTP 200 received from $TARGET_URL"
               exit 0
             fi
-            echo "Waiting for live app at $TARGET_URL (attempt $i/30, status=$STATUS)..."
-            sleep 10
+            echo "Waiting for live app at $TARGET_URL (attempt $i/20, status=$STATUS)..."
+            sleep 15
           done
           echo "Live Health Check FAILED: $TARGET_URL did not return HTTP 200 within timeout."
           exit 1
