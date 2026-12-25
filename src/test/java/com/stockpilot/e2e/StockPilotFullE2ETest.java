@@ -51,12 +51,8 @@ class StockPilotFullE2ETest {
     }
 
     private void safeClick(WebElement el) {
-        ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'});", el);
-        try {
-            wait.until(ExpectedConditions.elementToBeClickable(el)).click();
-        } catch (WebDriverException ex) {
-            ((JavascriptExecutor) driver).executeScript("arguments[0].click();", el);
-        }
+        wait.until(ExpectedConditions.elementToBeClickable(el));
+        ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'}); arguments[0].click();", el);
     }
 
     private void safeClick(By locator) {
@@ -74,6 +70,19 @@ class StockPilotFullE2ETest {
                     .orElse("none");
             throw new AssertionError("Expected #success-alert but timed out. URL=" + driver.getCurrentUrl()
                     + ", #error-alert=" + errorText, e);
+        }
+    }
+
+    private String waitForErrorAlert() {
+        try {
+            return wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("error-alert"))).getText();
+        } catch (TimeoutException e) {
+            String successText = driver.findElements(By.id("success-alert")).stream()
+                    .map(WebElement::getText)
+                    .findFirst()
+                    .orElse("none");
+            throw new AssertionError("Expected #error-alert but timed out. URL=" + driver.getCurrentUrl()
+                    + ", #success-alert=" + successText, e);
         }
     }
 
@@ -356,5 +365,225 @@ class StockPilotFullE2ETest {
         targetShipmentRow = wait.until(ExpectedConditions.visibilityOfElementLocated(
                 By.xpath("//table[@id='shipments-table']//tr[contains(., '" + soNumber + "')]")));
         assertThat(targetShipmentRow.getText()).contains("DELIVERED");
+    }
+
+    @Test
+    @Order(6)
+    void test6_UserAndMasterDataCrudActions() {
+        String suffix = String.valueOf(System.currentTimeMillis() % 10000);
+        loginAs("admin", "admin123");
+
+        // /users: create user + toggle active/inactive
+        driver.get(baseUrl() + "/users");
+        String newUsername = "e2eusr" + suffix;
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("username"))).sendKeys(newUsername);
+        driver.findElement(By.id("password")).sendKeys("pass123");
+        driver.findElement(By.id("fullName")).sendKeys("E2E Personel " + suffix);
+        driver.findElement(By.id("email")).sendKeys(newUsername + "@stockpilot.com");
+        new Select(driver.findElement(By.id("roleName"))).selectByValue("STAFF");
+        safeClick(By.id("user-submit-btn"));
+        waitForSuccessAlert();
+
+        WebElement createdUserRow = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//table[@id='users-table']//tr[contains(., '" + newUsername + "')]")));
+        safeClick(createdUserRow.findElement(By.xpath(".//button[contains(text(),'Pasife Al')]")));
+        waitForSuccessAlert();
+
+        // /warehouses: create warehouse
+        driver.get(baseUrl() + "/warehouses");
+        String whCode = "WH-" + suffix;
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("code"))).sendKeys(whCode);
+        driver.findElement(By.id("name")).sendKeys("E2E Depo " + suffix);
+        driver.findElement(By.id("city")).sendKeys("Bursa");
+        driver.findElement(By.id("address")).sendKeys("OSB No:" + suffix);
+        driver.findElement(By.id("capacity")).clear();
+        driver.findElement(By.id("capacity")).sendKeys("1200");
+        safeClick(By.id("warehouse-submit-btn"));
+        waitForSuccessAlert();
+
+        // /zones: create zone in the new warehouse
+        driver.get(baseUrl() + "/zones");
+        selectByPartialText(By.id("warehouseId"), whCode);
+        String zoneCode = "ZN-" + suffix;
+        driver.findElement(By.id("zoneCode")).sendKeys(zoneCode);
+        new Select(driver.findElement(By.id("zoneType"))).selectByValue("DRY");
+        safeClick(By.id("zone-submit-btn"));
+        waitForSuccessAlert();
+
+        // /categories: create category and unit
+        driver.get(baseUrl() + "/categories");
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("catCode"))).sendKeys("CAT" + suffix);
+        driver.findElement(By.id("catName")).sendKeys("E2E Kategori " + suffix);
+        driver.findElement(By.id("catDesc")).sendKeys("Test açıklaması");
+        safeClick(By.id("category-submit-btn"));
+        waitForSuccessAlert();
+
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("unitCode"))).sendKeys("U" + suffix);
+        driver.findElement(By.id("unitName")).sendKeys("E2E Birim " + suffix);
+        safeClick(By.id("unit-submit-btn"));
+        waitForSuccessAlert();
+    }
+
+    @Test
+    @Order(7)
+    void test7_SupplierCustomerAndProductEditActions() {
+        String suffix = String.valueOf(System.currentTimeMillis() % 10000);
+        loginAs("manager", "manager123");
+
+        // /suppliers: create supplier
+        driver.get(baseUrl() + "/suppliers");
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("taxNo"))).sendKeys("9900" + suffix);
+        driver.findElement(By.id("name")).sendKeys("E2E Tedarikçi " + suffix);
+        driver.findElement(By.id("contactPerson")).sendKeys("Ali Veli");
+        driver.findElement(By.id("phone")).sendKeys("0212 111 2233");
+        driver.findElement(By.id("email")).sendKeys("sup" + suffix + "@test.com");
+        safeClick(By.id("supplier-submit-btn"));
+        waitForSuccessAlert();
+
+        // /customers: create customer
+        driver.get(baseUrl() + "/customers");
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("taxNo"))).sendKeys("8800" + suffix);
+        driver.findElement(By.id("name")).sendKeys("E2E Müşteri " + suffix);
+        driver.findElement(By.id("contactPerson")).sendKeys("Ayşe Kaya");
+        driver.findElement(By.id("phone")).sendKeys("0312 444 5566");
+        driver.findElement(By.id("city")).sendKeys("Ankara");
+        driver.findElement(By.id("email")).sendKeys("cus" + suffix + "@test.com");
+        safeClick(By.id("customer-submit-btn"));
+        waitForSuccessAlert();
+
+        // /products: edit first product
+        driver.get(baseUrl() + "/products");
+        WebElement editBtn = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.cssSelector("#products-table tbody tr:first-child a")));
+        safeClick(editBtn);
+
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("product-form")));
+        driver.findElement(By.id("minStockLevel")).clear();
+        driver.findElement(By.id("minStockLevel")).sendKeys("18");
+        safeClick(By.id("product-submit-btn"));
+        waitForSuccessAlert();
+    }
+
+    @Test
+    @Order(8)
+    void test8_ManualStockInOutAndShipmentCancelFlow() {
+        loginAs("manager", "manager123");
+
+        // /stocks/transfer: manual IN
+        driver.get(baseUrl() + "/stocks/transfer");
+        selectByPartialText(By.id("movProductId"), "SKU-1001");
+        selectByPartialText(By.id("movWarehouseId"), "WH-IST");
+        selectByPartialText(By.id("movZoneId"), "IST-DRY-B1");
+        new Select(driver.findElement(By.id("movementType"))).selectByValue("IN");
+        driver.findElement(By.id("movQuantity")).clear();
+        driver.findElement(By.id("movQuantity")).sendKeys("10");
+        driver.findElement(By.id("movNote")).sendKeys("E2E Manuel Giriş");
+        safeClick(By.id("movement-submit-btn"));
+        waitForSuccessAlert();
+
+        // /stocks/transfer: manual OUT
+        driver.get(baseUrl() + "/stocks/transfer");
+        selectByPartialText(By.id("movProductId"), "SKU-1001");
+        selectByPartialText(By.id("movWarehouseId"), "WH-IST");
+        selectByPartialText(By.id("movZoneId"), "IST-DRY-B1");
+        new Select(driver.findElement(By.id("movementType"))).selectByValue("OUT");
+        driver.findElement(By.id("movQuantity")).clear();
+        driver.findElement(By.id("movQuantity")).sendKeys("2");
+        driver.findElement(By.id("movNote")).sendKeys("E2E Manuel Çıkış");
+        safeClick(By.id("movement-submit-btn"));
+        waitForSuccessAlert();
+
+        // /sales-orders: create DRAFT + approve
+        driver.get(baseUrl() + "/sales-orders");
+        selectByPartialText(By.id("warehouseId"), "WH-IST");
+        selectByPartialText(By.id("zoneId"), "IST-DRY-B1");
+        selectByPartialText(By.id("productId"), "SKU-1001");
+        driver.findElement(By.id("quantity")).clear();
+        driver.findElement(By.id("quantity")).sendKeys("2");
+        safeClick(By.id("so-submit-btn"));
+        waitForSuccessAlert();
+
+        WebElement firstSoRow = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.cssSelector("#sales-orders-table tbody tr:first-child")));
+        String soNumber = firstSoRow.findElement(By.cssSelector("td:first-child")).getText();
+        safeClick(firstSoRow.findElement(By.xpath(".//button[contains(text(),'Onayla')]")));
+        waitForSuccessAlert();
+
+        // /shipments: ship (IN_TRANSIT) -> cancel (CANCELLED)
+        driver.get(baseUrl() + "/shipments");
+        WebElement shipmentRow = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//table[@id='shipments-table']//tr[contains(., '" + soNumber + "')]")));
+        shipmentRow.findElement(By.name("carrier")).sendKeys("İptal Test Kargo");
+        shipmentRow.findElement(By.name("trackingNo")).sendKeys("TRK-CANC-1");
+        safeClick(shipmentRow.findElement(By.xpath(".//button[contains(text(),'Sevk Et')]")));
+        waitForSuccessAlert();
+
+        shipmentRow = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//table[@id='shipments-table']//tr[contains(., '" + soNumber + "')]")));
+        assertThat(shipmentRow.getText()).contains("IN_TRANSIT");
+        safeClick(shipmentRow.findElement(By.xpath(".//button[contains(text(),'İptal Et')]")));
+        waitForSuccessAlert();
+
+        shipmentRow = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//table[@id='shipments-table']//tr[contains(., '" + soNumber + "')]")));
+        assertThat(shipmentRow.getText()).contains("CANCELLED");
+    }
+
+    @Test
+    @Order(9)
+    void test9_NegativeBusinessRuleAlertsInUi() {
+        loginAs("manager", "manager123");
+
+        // 1. Excessive OUT quantity -> #error-alert
+        driver.get(baseUrl() + "/stocks/transfer");
+        selectByPartialText(By.id("movProductId"), "SKU-1001");
+        selectByPartialText(By.id("movWarehouseId"), "WH-IST");
+        selectByPartialText(By.id("movZoneId"), "IST-DRY-B1");
+        new Select(driver.findElement(By.id("movementType"))).selectByValue("OUT");
+        driver.findElement(By.id("movQuantity")).clear();
+        driver.findElement(By.id("movQuantity")).sendKeys("999999");
+        safeClick(By.id("movement-submit-btn"));
+        assertThat(waitForErrorAlert()).contains("Yetersiz");
+
+        // 2. Identical source & target transfer -> #error-alert
+        driver.get(baseUrl() + "/stocks/transfer");
+        selectByPartialText(By.id("trProductId"), "SKU-1001");
+        selectByPartialText(By.id("sourceWarehouseId"), "WH-IST");
+        selectByPartialText(By.id("sourceZoneId"), "IST-DRY-B1");
+        selectByPartialText(By.id("targetWarehouseId"), "WH-IST");
+        selectByPartialText(By.id("targetZoneId"), "IST-DRY-B1");
+        driver.findElement(By.id("trQuantity")).clear();
+        driver.findElement(By.id("trQuantity")).sendKeys("1");
+        safeClick(By.id("transfer-submit-btn"));
+        assertThat(waitForErrorAlert()).contains("aynı olamaz");
+
+        // 3. Duplicate SKU -> #error-alert
+        driver.get(baseUrl() + "/products/form");
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("sku"))).sendKeys("SKU-1001");
+        driver.findElement(By.id("name")).sendKeys("Mükerrer Ürün");
+        driver.findElement(By.id("unitCost")).clear();
+        driver.findElement(By.id("unitCost")).sendKeys("10.00");
+        driver.findElement(By.id("salePrice")).clear();
+        driver.findElement(By.id("salePrice")).sendKeys("20.00");
+        driver.findElement(By.id("minStockLevel")).clear();
+        driver.findElement(By.id("minStockLevel")).sendKeys("1");
+        safeClick(By.id("product-submit-btn"));
+        assertThat(waitForErrorAlert()).isNotBlank();
+    }
+
+    @Test
+    @Order(10)
+    void test10_AdminSelfLockoutProtectionInUi() {
+        loginAs("admin", "admin123");
+
+        driver.get(baseUrl() + "/users");
+        WebElement adminRow = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//table[@id='users-table']//tr[td[2][text()='admin']]")));
+        safeClick(adminRow.findElement(By.xpath(".//button[contains(text(),'Pasife Al')]")));
+
+        assertThat(waitForErrorAlert()).contains("son aktif ADMIN");
+        adminRow = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//table[@id='users-table']//tr[td[2][text()='admin']]")));
+        assertThat(adminRow.getText()).contains("Aktif");
     }
 }

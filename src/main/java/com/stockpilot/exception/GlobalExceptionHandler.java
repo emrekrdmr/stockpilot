@@ -1,6 +1,7 @@
 package com.stockpilot.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.ui.Model;
@@ -17,6 +18,19 @@ public class GlobalExceptionHandler {
                                               HttpServletRequest request,
                                               RedirectAttributes redirectAttributes) {
         redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        String referer = request.getHeader("Referer");
+        if (referer != null && !referer.isBlank()) {
+            return "redirect:" + referer;
+        }
+        return "redirect:/dashboard";
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public String handleDataIntegrityViolation(DataIntegrityViolationException ex,
+                                               HttpServletRequest request,
+                                               RedirectAttributes redirectAttributes) {
+        redirectAttributes.addFlashAttribute("errorMessage",
+                "Bu kayıt zaten mevcut veya benzersiz alan kuralı ihlal edildi.");
         String referer = request.getHeader("Referer");
         if (referer != null && !referer.isBlank()) {
             return "redirect:" + referer;
