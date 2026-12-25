@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<html lang="tr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,6 +10,147 @@
 <body class="bg-light">
 <div th:replace="~{fragments/navbar :: navbar}"></div>
 <div class="container pb-5">
+
+    <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i><span th:text="${successMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <!-- Yalnızca STAFF: Stok İşlem Formları ve Mal Kabul -->
+    <div sec:authorize="hasRole('STAFF')" class="mb-4">
+        <div class="row g-4 mb-4">
+            <!-- Stok Girişi (IN) -->
+            <div class="col-md-4">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-white fw-semibold"><i class="bi bi-box-arrow-in-down text-info me-1"></i> Stok Girişi (IN)</div>
+                    <div class="card-body">
+                        <form th:action="@{/stocks/in}" method="post">
+                            <input type="hidden" name="redirectTo" value="/movements">
+                            <div class="mb-2">
+                                <label for="inWarehouse" class="form-label small fw-semibold">Hedef Depo</label>
+                                <select id="inWarehouse" name="warehouseId" class="form-select form-select-sm" required>
+                                    <option th:each="w : ${warehouses}" th:value="${w.id}" th:text="${w.name + ' (' + w.location + ')'}"></option>
+                                </select>
+                            </div>
+                            <div class="mb-2">
+                                <label for="inProduct" class="form-label small fw-semibold">Ürün</label>
+                                <select id="inProduct" name="productId" class="form-select form-select-sm" required>
+                                    <option th:each="p : ${products}" th:value="${p.id}" th:text="${p.sku + ' - ' + p.name}"></option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label for="inQuantity" class="form-label small fw-semibold">Miktar</label>
+                                <input type="number" id="inQuantity" name="quantity" min="1" class="form-control form-control-sm" placeholder="Adet" required>
+                            </div>
+                            <button type="submit" class="btn btn-info text-white btn-sm w-100"><i class="bi bi-arrow-down-circle me-1"></i> Stok Ekle</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stok Çıkışı (OUT) -->
+            <div class="col-md-4">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-white fw-semibold"><i class="bi bi-box-arrow-up text-danger me-1"></i> Stok Çıkışı (Eksiltme)</div>
+                    <div class="card-body">
+                        <form th:action="@{/stocks/out}" method="post">
+                            <input type="hidden" name="redirectTo" value="/movements">
+                            <div class="mb-2">
+                                <label for="outWarehouse" class="form-label small fw-semibold">Kaynak Depo</label>
+                                <select id="outWarehouse" name="warehouseId" class="form-select form-select-sm" required>
+                                    <option th:each="w : ${warehouses}" th:value="${w.id}" th:text="${w.name + ' (' + w.location + ')'}"></option>
+                                </select>
+                            </div>
+                            <div class="mb-2">
+                                <label for="outProduct" class="form-label small fw-semibold">Ürün</label>
+                                <select id="outProduct" name="productId" class="form-select form-select-sm" required>
+                                    <option th:each="p : ${products}" th:value="${p.id}" th:text="${p.sku + ' - ' + p.name}"></option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label for="outQuantity" class="form-label small fw-semibold">Miktar</label>
+                                <input type="number" id="outQuantity" name="quantity" min="1" class="form-control form-control-sm" placeholder="Çıkış adedi" required>
+                            </div>
+                            <button type="submit" class="btn btn-danger btn-sm w-100"><i class="bi bi-dash-circle me-1"></i> Stoktan Düş</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Depolar Arası Transfer (TRANSFER) -->
+            <div class="col-md-4">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-white fw-semibold"><i class="bi bi-arrow-left-right text-warning me-1"></i> Depolar Arası Transfer</div>
+                    <div class="card-body">
+                        <form th:action="@{/stocks/transfer}" method="post">
+                            <input type="hidden" name="redirectTo" value="/movements">
+                            <div class="mb-2">
+                                <label for="sourceWarehouse" class="form-label small fw-semibold">Kaynak Depo</label>
+                                <select id="sourceWarehouse" name="sourceWarehouseId" class="form-select form-select-sm" required>
+                                    <option th:each="w : ${warehouses}" th:value="${w.id}" th:text="${w.name}"></option>
+                                </select>
+                            </div>
+                            <div class="mb-2">
+                                <label for="targetWarehouse" class="form-label small fw-semibold">Hedef Depo</label>
+                                <select id="targetWarehouse" name="targetWarehouseId" class="form-select form-select-sm" required>
+                                    <option th:each="w : ${warehouses}" th:value="${w.id}" th:text="${w.name}"></option>
+                                </select>
+                            </div>
+                            <div class="mb-2">
+                                <label for="transferProduct" class="form-label small fw-semibold">Ürün</label>
+                                <select id="transferProduct" name="productId" class="form-select form-select-sm" required>
+                                    <option th:each="p : ${products}" th:value="${p.id}" th:text="${p.sku + ' - ' + p.name}"></option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label for="transferQuantity" class="form-label small fw-semibold">Miktar</label>
+                                <input type="number" id="transferQuantity" name="quantity" class="form-control form-control-sm" placeholder="Transfer adedi" required>
+                            </div>
+                            <button type="submit" class="btn btn-warning btn-sm w-100 fw-semibold"><i class="bi bi-send me-1"></i> Transfer Et</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mal Kabul Bekleyen Onaylı Satın Alma Siparişleri -->
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white fw-semibold">
+                <i class="bi bi-clipboard-check text-success me-1"></i> Mal Kabul Bekleyen Siparişler (APPROVED)
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Sipariş No</th><th>Tedarikçi</th><th>Hedef Depo</th><th class="text-end">Tutar</th><th class="text-end">Mal Kabul</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr th:if="${#lists.isEmpty(approvedPurchaseOrders)}">
+                            <td colspan="5" class="text-center text-muted py-3">Mal kabul bekleyen onaylı sipariş bulunmuyor.</td>
+                        </tr>
+                        <tr th:each="po : ${approvedPurchaseOrders}">
+                            <td><code th:text="${po.orderNumber}">PO</code></td>
+                            <td class="fw-semibold" th:text="${po.supplier.name}">Tedarikçi</td>
+                            <td th:text="${po.warehouse.name}">Depo</td>
+                            <td class="text-end" th:text="${#numbers.formatDecimal(po.totalAmount, 1, 'POINT', 2, 'COMMA') + ' ₺'}">0,00 ₺</td>
+                            <td class="text-end">
+                                <form th:action="@{/purchase-orders/{id}/receive(id=${po.id})}" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-success btn-sm">
+                                        <i class="bi bi-check2-square me-1"></i> Teslim Al
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tüm Yetkili Roller (MANAGER + STAFF): Hareket Geçmişi Tablosu -->
     <div class="card shadow-sm border-0">
         <div class="card-header bg-white fw-semibold"><i class="bi bi-clock-history text-warning me-1"></i> Stok Hareket Geçmişi</div>
         <div class="table-responsive">

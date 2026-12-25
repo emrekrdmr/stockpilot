@@ -1,7 +1,9 @@
 package com.stockpilot.controller;
 
+import com.stockpilot.exception.InsufficientStockException;
 import com.stockpilot.model.AuditStatus;
 import com.stockpilot.model.Customer;
+import com.stockpilot.model.Product;
 import com.stockpilot.model.PurchaseOrder;
 import com.stockpilot.model.PurchaseOrderStatus;
 import com.stockpilot.model.SalesOrder;
@@ -12,6 +14,7 @@ import com.stockpilot.model.StockAudit;
 import com.stockpilot.model.Supplier;
 import com.stockpilot.model.Warehouse;
 import com.stockpilot.repository.CustomerRepository;
+import com.stockpilot.repository.ProductRepository;
 import com.stockpilot.repository.PurchaseOrderRepository;
 import com.stockpilot.repository.SalesOrderRepository;
 import com.stockpilot.repository.ShipmentRepository;
@@ -19,10 +22,12 @@ import com.stockpilot.repository.StockAuditRepository;
 import com.stockpilot.repository.SupplierRepository;
 import com.stockpilot.repository.WarehouseRepository;
 import com.stockpilot.service.AuditLogService;
+import com.stockpilot.service.StockService;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -40,6 +45,8 @@ public class OperationsController {
     private final SalesOrderRepository salesOrderRepository;
     private final ShipmentRepository shipmentRepository;
     private final StockAuditRepository stockAuditRepository;
+    private final ProductRepository productRepository;
+    private final StockService stockService;
     private final AuditLogService auditLogService;
 
     public OperationsController(
@@ -50,6 +57,8 @@ public class OperationsController {
             SalesOrderRepository salesOrderRepository,
             ShipmentRepository shipmentRepository,
             StockAuditRepository stockAuditRepository,
+            ProductRepository productRepository,
+            StockService stockService,
             AuditLogService auditLogService) {
         this.supplierRepository = supplierRepository;
         this.customerRepository = customerRepository;
@@ -58,6 +67,8 @@ public class OperationsController {
         this.salesOrderRepository = salesOrderRepository;
         this.shipmentRepository = shipmentRepository;
         this.stockAuditRepository = stockAuditRepository;
+        this.productRepository = productRepository;
+        this.stockService = stockService;
         this.auditLogService = auditLogService;
     }
 
@@ -165,6 +176,50 @@ public class OperationsController {
     }
 
     @PreAuthorize("hasRole('MANAGER')")
+    @PostMapping("/purchase-orders/{id}/approve")
+    public String approvePurchaseOrder(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        PurchaseOrder po = purchaseOrderRepository.findById(id).orElse(null);
+        if (po == null || po.getStatus() != PurchaseOrderStatus.PENDING) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Yalnızca PENDING durumundaki siparişler onaylanabilir.");
+            return "redirect:/purchase-orders";
+        }
+        po.setStatus(PurchaseOrderStatus.APPROVED);
+        purchaseOrderRepository.save(po);
+        auditLogService.log("APPROVE", "PurchaseOrder", "Satın alma siparişi onaylandı: " + po.getOrderNumber());
+        redirectAttributes.addFlashAttribute("successMessage", "Satın alma siparişi onaylandı (APPROVED).");
+        return "redirect:/purchase-orders";
+    }
+
+    @PreAuthorize("hasRole('STAFF')")
+    @PostMapping("/purchase-orders/{id}/receive")
+    @Transactional
+    public String receivePurchaseOrder(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "10") int quantity,
+            RedirectAttributes redirectAttributes) {
+        PurchaseOrder po = purchaseOrderRepository.findById(id).orElse(null);
+        if (po == null || po.getStatus() != PurchaseOrderStatus.APPROVED) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Yalnızca APPROVED durumundaki siparişler teslim alınabilir.");
+            return "redirect:/movements";
+        }
+        Product product = productRepository.findAll().stream().findFirst().orElse(null);
+        if (product == null) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Stok girişi için sistemde tanımlı ürün bulunamadı.");
+            return "redirect:/movements";
+        }
+        try {
+            stockService.stockIn(po.getWarehouse().getId(), product.getId(), quantity);
+            po.setStatus(PurchaseOrderStatus.RECEIVED);
+            purchaseOrderRepository.save(po);
+            auditLogService.log("RECEIVE", "PurchaseOrder", "Mal kabul yapıldı: " + po.getOrderNumber());
+            redirectAttributes.addFlashAttribute("successMessage", "Sipariş teslim alındı ve depoya IN stok hareketi işlendi.");
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/movements";
+    }
+
+    @PreAuthorize("hasRole('MANAGER')")
     @PostMapping("/purchase-orders/delete/{id}")
     public String deletePurchaseOrder(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         purchaseOrderRepository.deleteById(id);
@@ -205,6 +260,21 @@ public class OperationsController {
     }
 
     @PreAuthorize("hasRole('MANAGER')")
+    @PostMapping("/sales-orders/{id}/approve")
+    public String approveSalesOrder(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        SalesOrder so = salesOrderRepository.findById(id).orElse(null);
+        if (so == null || so.getStatus() != SalesOrderStatus.DRAFT) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Yalnızca DRAFT durumundaki satış siparişleri onaylanabilir.");
+            return "redirect:/sales-orders";
+        }
+        so.setStatus(SalesOrderStatus.CONFIRMED);
+        salesOrderRepository.save(so);
+        auditLogService.log("APPROVE", "SalesOrder", "Satış siparişi onaylandı: " + so.getOrderNumber());
+        redirectAttributes.addFlashAttribute("successMessage", "Satış siparişi onaylandı (CONFIRMED).");
+        return "redirect:/sales-orders";
+    }
+
+    @PreAuthorize("hasRole('MANAGER')")
     @PostMapping("/sales-orders/delete/{id}")
     public String deleteSalesOrder(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {
@@ -220,7 +290,10 @@ public class OperationsController {
     @GetMapping("/shipments")
     public String shipments(Model model) {
         model.addAttribute("shipments", shipmentRepository.findAllByOrderByShippedDateDesc());
-        model.addAttribute("salesOrders", salesOrderRepository.findAllByOrderByCreatedAtDesc());
+        model.addAttribute("salesOrders",
+                salesOrderRepository.findAllByOrderByCreatedAtDesc().stream()
+                        .filter(so -> so.getStatus() == SalesOrderStatus.CONFIRMED)
+                        .toList());
         model.addAttribute("statuses", ShipmentStatus.values());
         return "shipments";
     }
@@ -230,17 +303,61 @@ public class OperationsController {
             @RequestParam String trackingNumber,
             @RequestParam Long salesOrderId,
             @RequestParam String carrier,
-            @RequestParam ShipmentStatus status,
+            @RequestParam(required = false, defaultValue = "PREPARING") ShipmentStatus status,
             RedirectAttributes redirectAttributes) {
         SalesOrder salesOrder = salesOrderRepository.findById(salesOrderId).orElse(null);
-        if (trackingNumber == null || trackingNumber.isBlank() || carrier == null || carrier.isBlank() || salesOrder == null) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Geçerli sevkiyat bilgileri giriniz.");
+        if (trackingNumber == null || trackingNumber.isBlank() || carrier == null || carrier.isBlank()
+                || salesOrder == null || salesOrder.getStatus() != SalesOrderStatus.CONFIRMED) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Yalnızca CONFIRMED durumundaki satış siparişleri için sevkiyat oluşturulabilir.");
             return "redirect:/shipments";
         }
         shipmentRepository.save(new Shipment(
-                trackingNumber.trim(), salesOrder, carrier.trim(), status, LocalDateTime.now()));
+                trackingNumber.trim(), salesOrder, carrier.trim(), ShipmentStatus.PREPARING, LocalDateTime.now()));
         auditLogService.log("CREATE", "Shipment", "Sevkiyat oluşturuldu: " + trackingNumber.trim());
-        redirectAttributes.addFlashAttribute("successMessage", "Sevkiyat kaydı oluşturuldu.");
+        redirectAttributes.addFlashAttribute("successMessage", "Sevkiyat kaydı oluşturuldu (PREPARING).");
+        return "redirect:/shipments";
+    }
+
+    @PreAuthorize("hasRole('STAFF')")
+    @PostMapping("/shipments/{id}/status")
+    @Transactional(rollbackFor = {InsufficientStockException.class, IllegalArgumentException.class})
+    public String advanceShipmentStatus(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "1") int quantity,
+            RedirectAttributes redirectAttributes) {
+        Shipment shipment = shipmentRepository.findById(id).orElse(null);
+        if (shipment == null) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Sevkiyat bulunamadı.");
+            return "redirect:/shipments";
+        }
+        if (shipment.getStatus() == ShipmentStatus.PREPARING) {
+            shipment.setStatus(ShipmentStatus.IN_TRANSIT);
+            shipmentRepository.save(shipment);
+            auditLogService.log("SHIP", "Shipment", "Kargoya verildi: " + shipment.getTrackingNumber());
+            redirectAttributes.addFlashAttribute("successMessage", "Sevkiyat kargoya verildi (IN_TRANSIT).");
+            return "redirect:/shipments";
+        }
+        if (shipment.getStatus() == ShipmentStatus.IN_TRANSIT) {
+            SalesOrder salesOrder = shipment.getSalesOrder();
+            Product product = productRepository.findAll().stream().findFirst().orElse(null);
+            if (product == null) {
+                redirectAttributes.addFlashAttribute("errorMessage", "Stok çıkışı için sistemde tanımlı ürün bulunamadı.");
+                return "redirect:/shipments";
+            }
+            try {
+                stockService.removeStock(salesOrder.getWarehouse().getId(), product.getId(), quantity);
+                shipment.setStatus(ShipmentStatus.DELIVERED);
+                salesOrder.setStatus(SalesOrderStatus.SHIPPED);
+                shipmentRepository.save(shipment);
+                salesOrderRepository.save(salesOrder);
+                auditLogService.log("DELIVER", "Shipment", "Teslim edildi ve stok düşüldü: " + shipment.getTrackingNumber());
+                redirectAttributes.addFlashAttribute("successMessage", "Sevkiyat teslim edildi (DELIVERED), sipariş SHIPPED oldu ve stok düşüldü.");
+            } catch (InsufficientStockException | IllegalArgumentException ex) {
+                redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            }
+            return "redirect:/shipments";
+        }
+        redirectAttributes.addFlashAttribute("errorMessage", "Teslim edilmiş sevkiyatın durumu değiştirilemez.");
         return "redirect:/shipments";
     }
 

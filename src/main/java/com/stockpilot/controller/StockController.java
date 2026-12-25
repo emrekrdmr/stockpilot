@@ -115,6 +115,7 @@ public class StockController {
     public String addWarehouse(
             @RequestParam String name,
             @RequestParam String location,
+            @RequestParam(required = false) String redirectTo,
             RedirectAttributes redirectAttributes) {
         try {
             stockService.addWarehouse(name, location);
@@ -122,7 +123,7 @@ public class StockController {
         } catch (IllegalArgumentException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }
-        return "redirect:/";
+        return "redirect:" + safeRedirect(redirectTo);
     }
 
     @PostMapping("/products")
@@ -130,6 +131,7 @@ public class StockController {
             @RequestParam String sku,
             @RequestParam String name,
             @RequestParam BigDecimal price,
+            @RequestParam(required = false) String redirectTo,
             RedirectAttributes redirectAttributes) {
         try {
             stockService.addProduct(sku, name, price);
@@ -137,7 +139,7 @@ public class StockController {
         } catch (IllegalArgumentException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }
-        return "redirect:/";
+        return "redirect:" + safeRedirect(redirectTo);
     }
 
     @PostMapping("/stocks/in")
@@ -145,6 +147,7 @@ public class StockController {
             @RequestParam Long warehouseId,
             @RequestParam Long productId,
             @RequestParam int quantity,
+            @RequestParam(required = false) String redirectTo,
             RedirectAttributes redirectAttributes) {
         try {
             stockService.stockIn(warehouseId, productId, quantity);
@@ -152,7 +155,7 @@ public class StockController {
         } catch (IllegalArgumentException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }
-        return "redirect:/";
+        return "redirect:" + safeRedirect(redirectTo);
     }
 
     @PostMapping("/stocks/out")
@@ -160,6 +163,7 @@ public class StockController {
             @RequestParam Long warehouseId,
             @RequestParam Long productId,
             @RequestParam Integer quantity,
+            @RequestParam(required = false) String redirectTo,
             RedirectAttributes redirectAttributes) {
         try {
             stockService.removeStock(warehouseId, productId, quantity);
@@ -167,7 +171,7 @@ public class StockController {
         } catch (InsufficientStockException | IllegalArgumentException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }
-        return "redirect:/";
+        return "redirect:" + safeRedirect(redirectTo);
     }
 
     @PostMapping("/stocks/transfer")
@@ -176,6 +180,7 @@ public class StockController {
             @RequestParam Long targetWarehouseId,
             @RequestParam Long productId,
             @RequestParam int quantity,
+            @RequestParam(required = false) String redirectTo,
             RedirectAttributes redirectAttributes) {
         try {
             stockService.transferStock(sourceWarehouseId, targetWarehouseId, productId, quantity);
@@ -183,6 +188,13 @@ public class StockController {
         } catch (InsufficientStockException | IllegalArgumentException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }
-        return "redirect:/";
+        return "redirect:" + safeRedirect(redirectTo);
+    }
+
+    private String safeRedirect(String redirectTo) {
+        if ("/movements".equals(redirectTo) || "/warehouses".equals(redirectTo) || "/products".equals(redirectTo)) {
+            return redirectTo;
+        }
+        return "/";
     }
 }

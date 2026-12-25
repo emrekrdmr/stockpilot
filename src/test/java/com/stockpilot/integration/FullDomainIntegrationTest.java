@@ -201,7 +201,11 @@ class FullDomainIntegrationTest {
     @WithMockUser(username = "staff", roles = "STAFF")
     void postShipmentPersistsInH2() throws Exception {
         long before = shipmentRepository.count();
-        Long salesOrderId = salesOrderRepository.findAll().getFirst().getId();
+        Long salesOrderId = salesOrderRepository.findAll().stream()
+                .filter(so -> so.getStatus() == com.stockpilot.model.SalesOrderStatus.CONFIRMED)
+                .findFirst()
+                .orElseThrow()
+                .getId();
 
         mockMvc.perform(post("/shipments")
                         .with(csrf())
@@ -253,5 +257,122 @@ class FullDomainIntegrationTest {
         assertThat(appUserRepository.count()).isEqualTo(before + 1);
         var savedUser = appUserRepository.findByUsername("yeniuser").orElseThrow();
         assertThat(savedUser.getPassword()).startsWith("$2");
+    }
+
+    @Test
+    void managerApprovesPendingPurchaseOrder() throws Exception {
+        var pendingPo = purchaseOrderRepository.findAll().stream()
+                .filter(po -> po.getStatus() == com.stockpilot.model.PurchaseOrderStatus.PENDING)
+                .findFirst()
+                .orElseThrow();
+
+        mockMvc.perform(post("/purchase-orders/" + pendingPo.getId() + "/approve").with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/purchase-orders"))
+                .andExpect(flash().attributeExists("successMessage"));
+
+        var updated = purchaseOrderRepository.findById(pendingPo.getId()).orElseThrow();
+        assertThat(updated.getStatus()).isEqualTo(com.stockpilot.model.PurchaseOrderStatus.APPROVED);
+    }
+
+    @Test
+    void managerApprovesDraftSalesOrder() throws Exception {
+        var customer = customerRepository.findAll().getFirst();
+        var warehouse = warehouseRepository.findAll().getFirst();
+        var draftOrder = salesOrderRepository.save(new com.stockpilot.model.SalesOrder(
+                "SO-DRAFT-99", customer, warehouse, com.stockpilot.model.SalesOrderStatus.DRAFT,
+                new java.math.BigDecimal("1200.00"), java.time.LocalDateTime.now()));
+
+        mockMvc.perform(post("/sales-orders/" + draftOrder.getId() + "/approve").with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/sales-orders"))
+                .andExpect(flash().attributeExists("successMessage"));
+
+        var updated = salesOrderRepository.findById(draftOrder.getId()).orElseThrow();
+        assertThat(updated.getStatus()).isEqualTo(com.stockpilot.model.SalesOrderStatus.CONFIRMED);
+    }
+
+    @Test
+    @WithMockUser(username = "staff", roles = "STAFF")
+    void staffReceivesApprovedPurchaseOrderAndLogsInMovement() throws Exception {
+        var approvedPo = purchaseOrderRepository.findAll().stream()
+                .filter(po -> po.getStatus() == com.stockpilot.model.PurchaseOrderStatus.APPROVED)
+                .findFirst()
+                .orElseThrow();
+        long movementsBefore = stockMovementRepository.count();
+
+        mockMvc.perform(post("/purchase-orders/" + approvedPo.getId() + "/receive")
+                        .with(csrf())
+                        .param("quantity", "5"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/movements"))
+                .andExpect(flash().attributeExists("successMessage"));
+
+        var updated = purchaseOrderRepository.findById(approvedPo.getId()).orElseThrow();
+        assertThat(updated.getStatus()).isEqualTo(com.stockpilot.model.PurchaseOrderStatus.RECEIVED);
+        assertThat(stockMovementRepository.count()).isEqualTo(movementsBefore + 1);
+        var latest = stockMovementRepository.findAllByOrderByTimestampDesc().getFirst();
+        assertThat(latest.getMovementType()).isEqualTo(com.stockpilot.model.MovementType.IN);
+    }
+
+    @Test
+    @WithMockUser(username = "staff", roles = "STAFF")
+    void staffAdvancesShipmentToDeliveredAndDeductsStock() throws Exception {
+        var customer = customerRepository.findAll().getFirst();
+        var warehouse = warehouseRepository.findAll().getFirst();
+        var confirmedOrder = salesOrderRepository.save(new com.stockpilot.model.SalesOrder(
+                "SO-SHIP-99", customer, warehouse, com.stockpilot.model.SalesOrderStatus.CONFIRMED,
+                new java.math.BigDecimal("2000.00"), java.time.LocalDateTime.now()));
+        var shipment = shipmentRepository.save(new com.stockpilot.model.Shipment(
+                "TRK-FLOW-99", confirmedOrder, "Yurtiçi", com.stockpilot.model.ShipmentStatus.PREPARING,
+                java.time.LocalDateTime.now()));
+
+        // PREPARING -> IN_TRANSIT
+        mockMvc.perform(post("/shipments/" + shipment.getId() + "/status").with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/shipments"))
+                .andExpect(flash().attributeExists("successMessage"));
+        assertThat(shipmentRepository.findById(shipment.getId()).orElseThrow().getStatus())
+                .isEqualTo(com.stockpilot.model.ShipmentStatus.IN_TRANSIT);
+
+        // IN_TRANSIT -> DELIVERED (SalesOrder -> SHIPPED + OUT movement)
+        long movementsBefore = stockMovementRepository.count();
+        mockMvc.perform(post("/shipments/" + shipment.getId() + "/status")
+                        .with(csrf())
+                        .param("quantity", "1"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/shipments"))
+                .andExpect(flash().attributeExists("successMessage"));
+
+        assertThat(shipmentRepository.findById(shipment.getId()).orElseThrow().getStatus())
+                .isEqualTo(com.stockpilot.model.ShipmentStatus.DELIVERED);
+        assertThat(salesOrderRepository.findById(confirmedOrder.getId()).orElseThrow().getStatus())
+                .isEqualTo(com.stockpilot.model.SalesOrderStatus.SHIPPED);
+        assertThat(stockMovementRepository.count()).isEqualTo(movementsBefore + 1);
+        assertThat(stockMovementRepository.findAllByOrderByTimestampDesc().getFirst().getMovementType())
+                .isEqualTo(com.stockpilot.model.MovementType.OUT);
+    }
+
+    @Test
+    @WithMockUser(username = "staff", roles = "STAFF")
+    void staffShipmentDeliveryWithInsufficientStockSetsErrorFlash() throws Exception {
+        var customer = customerRepository.findAll().getFirst();
+        var warehouse = warehouseRepository.findAll().getFirst();
+        var confirmedOrder = salesOrderRepository.save(new com.stockpilot.model.SalesOrder(
+                "SO-FAIL-99", customer, warehouse, com.stockpilot.model.SalesOrderStatus.CONFIRMED,
+                new java.math.BigDecimal("2000.00"), java.time.LocalDateTime.now()));
+        var shipment = shipmentRepository.save(new com.stockpilot.model.Shipment(
+                "TRK-FAIL-99", confirmedOrder, "Aras", com.stockpilot.model.ShipmentStatus.IN_TRANSIT,
+                java.time.LocalDateTime.now()));
+
+        mockMvc.perform(post("/shipments/" + shipment.getId() + "/status")
+                        .with(csrf())
+                        .param("quantity", "99999"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/shipments"))
+                .andExpect(flash().attributeExists("errorMessage"));
+
+        assertThat(shipmentRepository.findById(shipment.getId()).orElseThrow().getStatus())
+                .isEqualTo(com.stockpilot.model.ShipmentStatus.IN_TRANSIT);
     }
 }

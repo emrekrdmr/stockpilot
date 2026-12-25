@@ -13,7 +13,7 @@
     <div th:if="${errorMessage}" class="alert alert-danger" th:text="${errorMessage}"></div>
     <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
     <div class="row g-4">
-        <div class="col-md-4">
+        <div class="col-md-4" sec:authorize="hasRole('ADMIN')">
             <div class="card shadow-sm border-0">
                 <div class="card-header bg-white fw-semibold">Yeni Raf Ekle</div>
                 <div class="card-body">
@@ -32,7 +32,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-8">
+        <div th:classappend="${#authorization.expression('hasRole(''ADMIN'')') ? 'col-md-8' : 'col-12'}">
             <div class="card shadow-sm border-0">
                 <div class="card-header bg-white fw-semibold">Raflar &amp; Lokasyonlar</div>
                 <div class="table-responsive">

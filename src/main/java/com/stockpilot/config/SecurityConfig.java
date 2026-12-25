@@ -40,6 +40,7 @@ public class SecurityConfig {
                         // MANAGER (Katalog, Ticari Planlama ve Denetim)
                         .requestMatchers(HttpMethod.GET, "/products", "/audits").hasAnyRole("MANAGER", "STAFF")
                         .requestMatchers(HttpMethod.POST, "/products/**", "/audits/**").hasRole("MANAGER")
+                        .requestMatchers(HttpMethod.POST, "/purchase-orders/*/receive").hasRole("STAFF")
                         .requestMatchers(
                                 "/categories/**",
                                 "/brands/**",

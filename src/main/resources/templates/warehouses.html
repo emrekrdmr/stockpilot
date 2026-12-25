@@ -13,11 +13,12 @@
     <div th:if="${errorMessage}" class="alert alert-danger" th:text="${errorMessage}"></div>
     <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
     <div class="row g-4">
-        <div class="col-md-4">
+        <div class="col-md-4" sec:authorize="hasRole('ADMIN')">
             <div class="card shadow-sm border-0">
                 <div class="card-header bg-white fw-semibold"><i class="bi bi-building-add text-primary me-1"></i> Yeni Depo Ekle</div>
                 <div class="card-body">
                     <form th:action="@{/warehouses}" method="post">
+                        <input type="hidden" name="redirectTo" value="/warehouses">
                         <div class="mb-3">
                             <label class="form-label small fw-semibold">Depo Adı</label>
                             <input type="text" name="name" class="form-control form-control-sm" required>
@@ -31,7 +32,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-8">
+        <div th:classappend="${#authorization.expression('hasRole(''ADMIN'')') ? 'col-md-8' : 'col-12'}">
             <div class="card shadow-sm border-0">
                 <div class="card-header bg-white fw-semibold"><i class="bi bi-building text-primary me-1"></i> Kayıtlı Depolar</div>
                 <div class="table-responsive">

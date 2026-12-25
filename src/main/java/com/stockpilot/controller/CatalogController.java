@@ -2,11 +2,13 @@ package com.stockpilot.controller;
 
 import com.stockpilot.model.Brand;
 import com.stockpilot.model.Category;
+import com.stockpilot.model.PurchaseOrderStatus;
 import com.stockpilot.model.Shelf;
 import com.stockpilot.model.Warehouse;
 import com.stockpilot.repository.BrandRepository;
 import com.stockpilot.repository.CategoryRepository;
 import com.stockpilot.repository.ProductRepository;
+import com.stockpilot.repository.PurchaseOrderRepository;
 import com.stockpilot.repository.ShelfRepository;
 import com.stockpilot.repository.WarehouseRepository;
 import com.stockpilot.service.AuditLogService;
@@ -29,6 +31,7 @@ public class CatalogController {
     private final CategoryRepository categoryRepository;
     private final BrandRepository brandRepository;
     private final ShelfRepository shelfRepository;
+    private final PurchaseOrderRepository purchaseOrderRepository;
     private final AuditLogService auditLogService;
 
     public CatalogController(
@@ -38,6 +41,7 @@ public class CatalogController {
             CategoryRepository categoryRepository,
             BrandRepository brandRepository,
             ShelfRepository shelfRepository,
+            PurchaseOrderRepository purchaseOrderRepository,
             AuditLogService auditLogService) {
         this.stockService = stockService;
         this.warehouseRepository = warehouseRepository;
@@ -45,6 +49,7 @@ public class CatalogController {
         this.categoryRepository = categoryRepository;
         this.brandRepository = brandRepository;
         this.shelfRepository = shelfRepository;
+        this.purchaseOrderRepository = purchaseOrderRepository;
         this.auditLogService = auditLogService;
     }
 
@@ -97,6 +102,12 @@ public class CatalogController {
     @GetMapping("/movements")
     public String movements(Model model) {
         model.addAttribute("movements", stockService.getRecentMovements());
+        model.addAttribute("warehouses", stockService.getAllWarehouses());
+        model.addAttribute("products", stockService.getAllProducts());
+        model.addAttribute("approvedPurchaseOrders",
+                purchaseOrderRepository.findAllByOrderByCreatedAtDesc().stream()
+                        .filter(po -> po.getStatus() == PurchaseOrderStatus.APPROVED)
+                        .toList());
         return "movements";
     }
 
