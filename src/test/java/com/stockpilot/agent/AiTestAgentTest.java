@@ -83,7 +83,27 @@ class AiTestAgentTest {
                 .POST(HttpRequest.BodyPublishers.ofString(requestBody))
                 .build();
 
-        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response = null;
+        int maxAttempts = 3;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 503 && response.statusCode() != 429) {
+                break;
+            }
+            if (attempt < maxAttempts) {
+                Thread.sleep(3000);
+            }
+        }
+
+        if (response.statusCode() == 503 || response.statusCode() == 429) {
+            String fallbackNotice = "WARNING: Gemini API geçici yoğunluk nedeniyle HTTP "
+                    + response.statusCode() + " döndürdü (3 deneme). Pipeline geçici API yoğunluğu nedeniyle durdurulmadı.\n\n"
+                    + "Surefire Özeti:\n" + surefireSummary;
+            System.out.println(fallbackNotice);
+            writeReports(fallbackNotice);
+            return;
+        }
+
         if (response.statusCode() != 200) {
             fail("Gemini API HTTP " + response.statusCode() + " hatası döndü: " + response.body());
         }
@@ -99,21 +119,25 @@ class AiTestAgentTest {
         System.out.println(analysisReport);
         System.out.println("=====================================================");
 
+        writeReports(analysisReport);
+
+        if (analysisReport.contains("STATUS: CRITICAL_FAILURE") || !analysisReport.contains("STATUS: PASS")) {
+            fail("AI Test Ajanı kritik kalite/güvenlik uyarısı verdi veya STATUS: PASS üretmedi.");
+        }
+    }
+
+    private void writeReports(String content) throws IOException {
         Path reportPath = Path.of("target", "ai-test-report.md");
         Files.createDirectories(reportPath.getParent());
-        Files.writeString(reportPath, "# StockPilot AI Test Ajanı Raporu\n\n" + analysisReport + "\n");
+        Files.writeString(reportPath, "# StockPilot AI Test Ajanı Raporu\n\n" + content + "\n");
 
         String stepSummary = System.getenv("GITHUB_STEP_SUMMARY");
         if (stepSummary != null && !stepSummary.isBlank()) {
             Files.writeString(
                     Path.of(stepSummary),
-                    "\n## StockPilot AI Test Ajanı Raporu\n\n" + analysisReport + "\n",
+                    "\n## StockPilot AI Test Ajanı Raporu\n\n" + content + "\n",
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND
             );
-        }
-
-        if (analysisReport.contains("STATUS: CRITICAL_FAILURE") || !analysisReport.contains("STATUS: PASS")) {
-            fail("AI Test Ajanı kritik kalite/güvenlik uyarısı verdi veya STATUS: PASS üretmedi.");
         }
     }
 
