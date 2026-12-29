@@ -12,10 +12,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
 public class UserService {
+
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -52,20 +55,40 @@ public class UserService {
     @Transactional
     public User createUser(String username, String rawPassword, String fullName, String email,
                            RoleName roleName, String actorUsername) {
-        if (userRepository.existsByUsername(username)) {
-            throw new BusinessRuleException("Bu kullanıcı adı zaten kullanılıyor: " + username);
+        if (username == null || username.isBlank()) {
+            throw new BusinessRuleException("Kullanıcı adı boş bırakılamaz.");
         }
-        if (userRepository.existsByEmail(email)) {
-            throw new BusinessRuleException("Bu e-posta adresi zaten kullanılıyor: " + email);
+        if (fullName == null || fullName.isBlank()) {
+            throw new BusinessRuleException("Ad soyad boş bırakılamaz.");
+        }
+        if (email == null || email.isBlank() || !EMAIL_PATTERN.matcher(email.trim()).matches()) {
+            throw new BusinessRuleException("Geçerli bir e-posta adresi giriniz.");
+        }
+        if (rawPassword == null || rawPassword.length() < 6) {
+            throw new BusinessRuleException("Şifre en az 6 karakter olmalıdır.");
+        }
+        if (roleName == null) {
+            throw new BusinessRuleException("Rol seçilmelidir.");
+        }
+
+        String trimmedUsername = username.trim();
+        String trimmedFullName = fullName.trim();
+        String trimmedEmail = email.trim();
+
+        if (userRepository.existsByUsername(trimmedUsername)) {
+            throw new BusinessRuleException("Bu kullanıcı adı zaten kullanılıyor: " + trimmedUsername);
+        }
+        if (userRepository.existsByEmail(trimmedEmail)) {
+            throw new BusinessRuleException("Bu e-posta adresi zaten kullanılıyor: " + trimmedEmail);
         }
         Role role = roleRepository.findByName(roleName)
                 .orElseThrow(() -> new BusinessRuleException("Rol bulunamadı: " + roleName));
 
         User user = new User();
-        user.setUsername(username);
+        user.setUsername(trimmedUsername);
         user.setPasswordHash(passwordEncoder.encode(rawPassword));
-        user.setFullName(fullName);
-        user.setEmail(email);
+        user.setFullName(trimmedFullName);
+        user.setEmail(trimmedEmail);
         user.setRole(role);
         user.setActive(true);
 

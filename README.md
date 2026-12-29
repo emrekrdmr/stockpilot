@@ -6,7 +6,7 @@
 
 ## Mimari Yapı
 
-- **17 JPA Entity (`com.stockpilot.entity`)**: `Role`, `User`, `Warehouse`, `StorageZone`, `Category`, `UnitOfMeasure`, `Product`, `StockBalance`, `StockMovement`, `Supplier`, `Customer`, `PurchaseOrder`, `PurchaseOrderItem`, `SalesOrder`, `SalesOrderItem`, `Shipment`, `AuditLog` (`@Version` iyimser kilitleme ile).
+- **17 JPA Entity (`com.stockpilot.entity`)**: `Role`, `User`, `Warehouse`, `StorageZone`, `Category`, `UnitOfMeasure`, `Product`, `StockBalance`, `StockMovement`, `Supplier`, `Customer`, `PurchaseOrder`, `PurchaseOrderItem`, `SalesOrder`, `SalesOrderItem`, `Shipment`, `AuditLog` (`PurchaseOrder`, `SalesOrder`, `Shipment`, `StockBalance` üzerinde `@Version` iyimser kilitleme ile).
 - **15 Spring MVC Controller (`com.stockpilot.controller`) & 18 Thymeleaf Ekranı (`src/main/resources/templates`)**:
   - **Genel (Tüm Roller):** `login.html`, `dashboard.html`
   - **Stok & Depo (Tüm Roller):** `stocks.html`, `stock-transfer.html` (`ADJUSTMENT` sadece `ADMIN`/`MANAGER`), `stock-movements.html`
@@ -46,12 +46,12 @@ docker run -p 8080:8080 stockpilot:latest
 
 ---
 
-## 4 Katmanlı Test Stratejisi (Toplam 83 Test)
+## 4 Katmanlı Test Stratejisi (Toplam 90 Test)
 
 | Katman | Sınıflar | Sayı | Çalıştırma Komutu |
 | :--- | :--- | :---: | :--- |
-| **1. Unit Tests** | `StockServiceUnitTest`, `PurchaseOrderServiceUnitTest`, `SalesOrderServiceUnitTest`, `ShipmentServiceUnitTest`, `UserAndMasterDataUnitTest` | 48 | `mvn test -Dtest="*UnitTest,*IntegrationTest"` |
-| **2. Integration Tests** | `DataInitializationAndH2IntegrationTest`, `RoleAuthorizationIntegrationTest`, `EndToEndBusinessFlowIntegrationTest` | 24 | `mvn test -Dtest="*UnitTest,*IntegrationTest"` |
+| **1. Unit Tests** | `StockServiceUnitTest`, `PurchaseOrderServiceUnitTest`, `SalesOrderServiceUnitTest`, `ShipmentServiceUnitTest`, `UserAndMasterDataUnitTest` | 53 | `mvn test -Dtest="*UnitTest"` |
+| **2. Integration Tests** | `DataInitializationAndH2IntegrationTest`, `RoleAuthorizationIntegrationTest`, `EndToEndBusinessFlowIntegrationTest` | 26 | `mvn test -Dtest="*IntegrationTest"` |
 | **3. Selenium E2E Tests** | `StockPilotFullE2ETest` (Headless Chrome, 18 ekran) | 10 | `mvn test -Dtest="*E2ETest"` |
 | **4. AI Agent Tests** | `AiTestAgentTest` (Java `HttpClient` + Gemini API) | 1 | `mvn test -Dtest=AiTestAgentTest` |
 
@@ -63,14 +63,16 @@ docker run -p 8080:8080 stockpilot:latest
 
 ```mermaid
 flowchart LR
-    A["Push / PR (main)"] --> B["1. unit-and-integration-tests"]
-    B -->|Surefire Artifact| C["2. e2e-tests (Headless Chrome)"]
+    A["Push / PR (main)"] --> B1["1a. unit-tests"]
+    A --> B2["1b. integration-tests"]
+    B1 -->|Surefire Artifact| C["2. e2e-tests (Headless Chrome)"]
+    B2 -->|Surefire Artifact| C
     C -->|E2E Surefire Artifact| D["3. ai-agent-tests (Gemini API)"]
     D -->|target/ai-test-report.md| E["4. build-and-deploy (Push to main)"]
-    E --> F["JAR + Docker Build & HTTP 200 + Render Deploy & Health Check"]
+    E --> F["JAR + Docker Build & /actuator/health + Render Deploy & Health Check"]
 ```
 
 Gerekli GitHub Repository Secrets:
 - `GEMINI_API_KEY`: `AiTestAgentTest` için Google Gemini API anahtarı (eksik veya `CRITICAL_FAILURE` durumunda pipeline durur).
 - `RENDER_DEPLOY_HOOK`: Render.com dağıtım tetikleyici URL'si.
-- `APP_URL`: Canlı Render uygulamasının kök URL'si (`/login` üzerinden 20 denemeli `curl` sağlık kontrolü için).
+- `APP_URL`: Canlı Render uygulamasının kök URL'si (`/login` ve `/actuator/health` üzerinden 20 denemeli `curl` sağlık kontrolü için).

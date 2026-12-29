@@ -21,4 +21,10 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
     List<Shipment> findByStatus(ShipmentStatus status);
 
     long countByStatus(ShipmentStatus status);
+
+    boolean existsBySalesOrderWarehouseIdAndStatusIn(Long warehouseId, List<ShipmentStatus> statuses);
+
+    boolean existsBySalesOrderItemsZoneIdAndStatusIn(Long zoneId, List<ShipmentStatus> statuses);
+
+    boolean existsBySalesOrderItemsProductIdAndStatusIn(Long productId, List<ShipmentStatus> statuses);
 }

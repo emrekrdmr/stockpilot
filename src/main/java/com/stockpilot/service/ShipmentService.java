@@ -139,6 +139,7 @@ public class ShipmentService {
                 });
             }
         } else if (shipment.getStatus() == ShipmentStatus.IN_TRANSIT) {
+            validateReturnTargetsActive(so);
             for (SalesOrderItem item : so.getItems()) {
                 StockBalance balance = stockBalanceRepository
                         .findByProductIdAndWarehouseIdAndZoneId(
@@ -197,6 +198,20 @@ public class ShipmentService {
             }
             if (!item.getZone().isActive()) {
                 throw new BusinessRuleException("Pasif raf/bölgeden sevkiyat yapılamaz: " + item.getZone().getZoneCode());
+            }
+        }
+    }
+
+    private void validateReturnTargetsActive(SalesOrder so) {
+        if (so.getWarehouse() != null && !so.getWarehouse().isActive()) {
+            throw new BusinessRuleException("Pasif depoya sevkiyat iadesi yapılamaz: " + so.getWarehouse().getCode());
+        }
+        for (SalesOrderItem item : so.getItems()) {
+            if (item.getProduct() != null && !item.getProduct().isActive()) {
+                throw new BusinessRuleException("Pasif ürüne sevkiyat iadesi yapılamaz: " + item.getProduct().getSku());
+            }
+            if (item.getZone() != null && !item.getZone().isActive()) {
+                throw new BusinessRuleException("Pasif raf/bölgeye sevkiyat iadesi yapılamaz: " + item.getZone().getZoneCode());
             }
         }
     }

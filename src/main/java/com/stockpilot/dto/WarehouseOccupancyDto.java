@@ -6,6 +6,8 @@ public record WarehouseOccupancyDto(
         String warehouseName,
         Integer capacity,
         long currentStock,
-        double occupancyPercent
+        double occupancyPercent,
+        boolean capacityDefined,
+        String unitBreakdown
 ) {
 }

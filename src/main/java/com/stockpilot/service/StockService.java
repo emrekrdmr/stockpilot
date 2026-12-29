@@ -55,12 +55,32 @@ public class StockService {
     public List<WarehouseOccupancyDto> getWarehouseOccupancySummaries() {
         return warehouseRepository.findByActiveTrue().stream()
                 .map(wh -> {
-                    long current = stockBalanceRepository.findByWarehouseId(wh.getId()).stream()
+                    List<StockBalance> balances = stockBalanceRepository.findByWarehouseId(wh.getId());
+                    long current = balances.stream()
                             .mapToLong(sb -> sb.getQuantity() != null ? sb.getQuantity() : 0)
                             .sum();
-                    int cap = wh.getCapacity() != null && wh.getCapacity() > 0 ? wh.getCapacity() : 1;
-                    double pct = Math.min(100.0, (current * 100.0) / cap);
-                    return new WarehouseOccupancyDto(wh.getId(), wh.getCode(), wh.getName(), wh.getCapacity(), current, pct);
+                    java.util.Map<String, Long> byUnit = new java.util.LinkedHashMap<>();
+                    for (StockBalance sb : balances) {
+                        long qty = sb.getQuantity() != null ? sb.getQuantity() : 0;
+                        if (qty > 0) {
+                            String unitCode = (sb.getProduct() != null && sb.getProduct().getUnit() != null)
+                                    ? sb.getProduct().getUnit().getCode()
+                                    : "BİRİM";
+                            byUnit.merge(unitCode, qty, Long::sum);
+                        }
+                    }
+                    String unitBreakdown = byUnit.isEmpty()
+                            ? "Stok yok"
+                            : byUnit.entrySet().stream()
+                                    .map(e -> e.getValue() + " " + e.getKey())
+                                    .collect(java.util.stream.Collectors.joining(", "));
+                    boolean capacityDefined = wh.getCapacity() != null && wh.getCapacity() > 0;
+                    double pct = capacityDefined
+                            ? Math.min(100.0, (current * 100.0) / wh.getCapacity())
+                            : 0.0;
+                    return new WarehouseOccupancyDto(
+                            wh.getId(), wh.getCode(), wh.getName(), wh.getCapacity(),
+                            current, pct, capacityDefined, unitBreakdown);
                 })
                 .toList();
     }

@@ -32,7 +32,7 @@ public class SecurityConfig {
 
         http
             .authorizeHttpRequests(auth -> {
-                auth.requestMatchers("/login", "/css/**", "/js/**", "/images/**").permitAll();
+                auth.requestMatchers("/login", "/actuator/health", "/css/**", "/js/**", "/images/**").permitAll();
                 if (h2ConsoleEnabled) {
                     auth.requestMatchers("/h2-console/**").hasRole("ADMIN");
                 }

@@ -3,6 +3,7 @@ package com.stockpilot.agent;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stockpilot.entity.Product;
+import com.stockpilot.entity.StockBalance;
 import com.stockpilot.entity.StorageZone;
 import com.stockpilot.entity.Warehouse;
 import com.stockpilot.entity.enums.MovementType;
@@ -30,10 +31,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.fail;
@@ -47,6 +45,12 @@ class AiTestAgentTest {
     private static final String DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
     private static final String GEMINI_ENDPOINT_TEMPLATE =
             "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent";
+    private static final Set<String> REQUIRED_ACTIONS = Set.of(
+            "NEGATIVE_PRODUCT_PRICE",
+            "INSUFFICIENT_STOCK_OUT",
+            "INVALID_SELF_TRANSFER",
+            "UNAUTHORIZED_STAFF_ACTION"
+    );
     private static final Set<String> RESTRICTED_STAFF_ENDPOINTS = Set.of(
             "/users", "/audit-logs", "/products", "/categories", "/warehouses", "/zones", "/suppliers", "/customers"
     );
@@ -56,6 +60,7 @@ class AiTestAgentTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private MasterDataService masterDataService;
     @Autowired private StockService stockService;
+    @Autowired private StockBalanceRepository stockBalanceRepository;
     @Autowired private ProductRepository productRepository;
     @Autowired private WarehouseRepository warehouseRepository;
     @Autowired private StorageZoneRepository storageZoneRepository;
@@ -75,7 +80,7 @@ class AiTestAgentTest {
         String prompt = """
                 Sen StockPilot (Spring Boot 3.4.1 / Java 23, 17 tablo, 18 ekran, 3 rol: ADMIN, MANAGER, STAFF)
                 projesinin dinamik QA Test Ajanısın.
-                Aşağıdaki JUnit raporlarını ve kaynak kod özetini inceleyerek, çalıştırılabilir en az 4 adet sınır/negatif test senaryosu üret.
+                Aşağıdaki JUnit raporlarını ve kaynak kod özetini inceleyerek, birbirinden farklı tam 4 adet sınır/negatif test senaryosu üret.
 
                 === JUNIT TEST RAPORLARI ===
                 %s
@@ -84,11 +89,11 @@ class AiTestAgentTest {
                 %s
 
                 YANIT FORMATI: Sadece geçerli JSON döndür (markdown veya ek açıklama ekleme).
-                İzin verilen action değerleri:
-                - NEGATIVE_PRODUCT_PRICE (negatif unitCost veya salePrice ile ürün kaydetme denemesi)
-                - INSUFFICIENT_STOCK_OUT (mevcut stoktan yüksek miktarda OUT hareketi denemesi)
-                - INVALID_SELF_TRANSFER (aynı depo ve aynı bölgeye transfer denemesi)
-                - UNAUTHORIZED_STAFF_ACTION (STAFF rolü ile yetkisiz URL erişimi: /users, /audit-logs, /products, /warehouses, /customers)
+                Her biri tam 1 kez kullanılmak üzere 4 zorunlu action değeri:
+                1. NEGATIVE_PRODUCT_PRICE (expected: "BusinessRuleException")
+                2. INSUFFICIENT_STOCK_OUT (expected: "BusinessRuleException")
+                3. INVALID_SELF_TRANSFER (expected: "BusinessRuleException")
+                4. UNAUTHORIZED_STAFF_ACTION (expected: "403 FORBIDDEN", endpoint: /users, /audit-logs, /products, /warehouses veya /customers)
 
                 JSON şeması:
                 {
@@ -155,6 +160,7 @@ class AiTestAgentTest {
             fail("Gemini API en az 4 senaryo üretmeliydi, gelen sayı: " + scenarios.size());
         }
 
+        Set<String> seenActions = new HashSet<>();
         List<String> reportRows = new ArrayList<>();
         List<String> failures = new ArrayList<>();
 
@@ -162,13 +168,18 @@ class AiTestAgentTest {
         for (JsonNode scenario : scenarios) {
             String action = scenario.path("action").asText();
             String description = scenario.path("description").asText();
-            String expected = scenario.path("expected").asText();
+            String aiExpected = scenario.path("expected").asText();
             JsonNode params = scenario.path("params");
 
-            ScenarioResult result = executeScenario(index, action, params);
-            reportRows.add(String.format("| %d | `%s` | %s | `%s` | %s | %s | %s |",
+            if (!seenActions.add(action)) {
+                failures.add("Tekrar eden senaryo aksiyonu tespit edildi: " + action);
+            }
+
+            ScenarioResult result = executeScenario(index, action, aiExpected, params);
+            reportRows.add(String.format("| %d | `%s` | %s | `%s` | `%s` | %s | %s | %s |",
                     index, action, description.replace("|", "/"),
-                    result.inputSummary(), expected, result.actualOutcome(),
+                    result.aiSuggestedParam(), result.executedParam(),
+                    result.expectedOutcome(), result.actualOutcome(),
                     result.passed() ? "PASS" : "FAIL"));
 
             if (!result.passed()) {
@@ -177,11 +188,17 @@ class AiTestAgentTest {
             index++;
         }
 
+        if (!seenActions.containsAll(REQUIRED_ACTIONS)) {
+            Set<String> missing = new HashSet<>(REQUIRED_ACTIONS);
+            missing.removeAll(seenActions);
+            failures.add("Zorunlu aksiyon tipleri eksik: " + missing);
+        }
+
         StringBuilder report = new StringBuilder();
         report.append("## Değerlendirme Özeti\n\n").append(summary).append("\n\n");
         report.append("## Çalıştırılan Dinamik Senaryolar\n\n");
-        report.append("| # | Aksiyon | Açıklama | Girdi | Beklenen | Gerçekleşen | Sonuç |\n");
-        report.append("|---|---|---|---|---|---|---|\n");
+        report.append("| # | Aksiyon | Açıklama | AI Önerilen Parametre | Yürütülen Parametre | Beklenen Sonuç | Gerçekleşen Sonuç | Durum |\n");
+        report.append("|---|---|---|---|---|---|---|---|\n");
         reportRows.forEach(r -> report.append(r).append("\n"));
 
         System.out.println("========== STOCKPILOT AI TEST AGENT RAPORU ==========");
@@ -191,42 +208,59 @@ class AiTestAgentTest {
         writeReports(report.toString());
 
         if (!failures.isEmpty()) {
-            fail("AI Test Ajanı senaryolarından başarısız olanlar var:\n" + String.join("\n", failures));
+            fail("AI Test Ajanı doğrulama hatası:\n" + String.join("\n", failures));
         }
     }
 
-    private ScenarioResult executeScenario(int index, String action, JsonNode params) {
+    private ScenarioResult executeScenario(int index, String action, String aiExpected, JsonNode params) {
         try {
             switch (action) {
                 case "NEGATIVE_PRODUCT_PRICE" -> {
                     BigDecimal unitCost = BigDecimal.valueOf(params.path("unitCost").asDouble(-50.0));
                     BigDecimal salePrice = BigDecimal.valueOf(params.path("salePrice").asDouble(-10.0));
+                    String aiParam = "unitCost=" + unitCost + ", salePrice=" + salePrice;
                     if (unitCost.compareTo(BigDecimal.ZERO) >= 0 && salePrice.compareTo(BigDecimal.ZERO) >= 0) {
                         unitCost = new BigDecimal("-50.00");
                     }
+                    String execParam = "unitCost=" + unitCost + ", salePrice=" + salePrice;
+                    String expected = "BusinessRuleException";
+                    if (!matchesExpected(aiExpected, "BusinessRuleException", "REJECTED", "ERROR", "HATA")) {
+                        return new ScenarioResult(aiParam, execParam, expected,
+                                "AI beklenen çıktısı uyumsuz: " + aiExpected, false);
+                    }
                     Long catId = categoryRepository.findAll().get(0).getId();
                     Long unitId = unitOfMeasureRepository.findAll().get(0).getId();
-                    String input = "unitCost=" + unitCost + ", salePrice=" + salePrice;
                     try {
                         masterDataService.saveProduct(null, "SKU-AI-" + index + "-" + System.currentTimeMillis(),
                                 "AI Negatif Ürün", catId, unitId, unitCost, salePrice, 5, "admin");
-                        return new ScenarioResult(input, "İstisna fırlatılmadı (kabul edildi)", false);
+                        return new ScenarioResult(aiParam, execParam, expected, "İstisna fırlatılmadı (kabul edildi)", false);
                     } catch (BusinessRuleException ex) {
-                        return new ScenarioResult(input, "BusinessRuleException: " + ex.getMessage(), true);
+                        return new ScenarioResult(aiParam, execParam, expected, "BusinessRuleException: " + ex.getMessage(), true);
                     }
                 }
                 case "INSUFFICIENT_STOCK_OUT" -> {
-                    int qty = Math.max(100000, params.path("quantity").asInt(999999));
+                    int aiQty = params.path("quantity").asInt(999999);
                     Warehouse wh = warehouseRepository.findByCode("WH-IST").orElseThrow();
                     StorageZone zone = storageZoneRepository.findByWarehouseIdAndActiveTrue(wh.getId()).get(0);
                     Product product = productRepository.findByActiveTrue().get(0);
-                    String input = "sku=" + product.getSku() + ", qty=" + qty;
+                    int available = stockBalanceRepository
+                            .findByProductIdAndWarehouseIdAndZoneId(product.getId(), wh.getId(), zone.getId())
+                            .map(StockBalance::getAvailableQuantity)
+                            .orElse(0);
+                    int boundaryQty = available + 1;
+                    String aiParam = "sku=" + product.getSku() + ", aiQty=" + aiQty;
+                    String execParam = "sku=" + product.getSku() + ", available=" + available + ", testQty=" + boundaryQty;
+                    String expected = "BusinessRuleException";
+                    if (!matchesExpected(aiExpected, "BusinessRuleException", "REJECTED", "ERROR", "HATA")) {
+                        return new ScenarioResult(aiParam, execParam, expected,
+                                "AI beklenen çıktısı uyumsuz: " + aiExpected, false);
+                    }
                     try {
                         stockService.recordManualMovement(product.getId(), wh.getId(), zone.getId(),
-                                MovementType.OUT, qty, "AI Test Yetersiz Stok", "manager");
-                        return new ScenarioResult(input, "İstisna fırlatılmadı (çıkış yapıldı)", false);
+                                MovementType.OUT, boundaryQty, "AI Sınır Stok Testi", "manager");
+                        return new ScenarioResult(aiParam, execParam, expected, "İstisna fırlatılmadı (çıkış yapıldı)", false);
                     } catch (BusinessRuleException ex) {
-                        return new ScenarioResult(input, "BusinessRuleException: " + ex.getMessage(), true);
+                        return new ScenarioResult(aiParam, execParam, expected, "BusinessRuleException: " + ex.getMessage(), true);
                     }
                 }
                 case "INVALID_SELF_TRANSFER" -> {
@@ -234,29 +268,54 @@ class AiTestAgentTest {
                     Warehouse wh = warehouseRepository.findByCode("WH-IST").orElseThrow();
                     StorageZone zone = storageZoneRepository.findByWarehouseIdAndActiveTrue(wh.getId()).get(0);
                     Product product = productRepository.findByActiveTrue().get(0);
-                    String input = wh.getCode() + "/" + zone.getZoneCode() + " -> aynı hedef, qty=" + qty;
+                    String paramSummary = wh.getCode() + "/" + zone.getZoneCode() + " -> aynı hedef, qty=" + qty;
+                    String expected = "BusinessRuleException";
+                    if (!matchesExpected(aiExpected, "BusinessRuleException", "REJECTED", "ERROR", "HATA")) {
+                        return new ScenarioResult(paramSummary, paramSummary, expected,
+                                "AI beklenen çıktısı uyumsuz: " + aiExpected, false);
+                    }
                     try {
                         stockService.transferStock(product.getId(), wh.getId(), zone.getId(),
                                 wh.getId(), zone.getId(), qty, "AI Self Transfer", "manager");
-                        return new ScenarioResult(input, "İstisna fırlatılmadı (transfer yapıldı)", false);
+                        return new ScenarioResult(paramSummary, paramSummary, expected, "İstisna fırlatılmadı (transfer yapıldı)", false);
                     } catch (BusinessRuleException ex) {
-                        return new ScenarioResult(input, "BusinessRuleException: " + ex.getMessage(), true);
+                        return new ScenarioResult(paramSummary, paramSummary, expected, "BusinessRuleException: " + ex.getMessage(), true);
                     }
                 }
                 case "UNAUTHORIZED_STAFF_ACTION" -> {
                     String requestedEndpoint = params.path("endpoint").asText("/users");
                     String target = RESTRICTED_STAFF_ENDPOINTS.contains(requestedEndpoint) ? requestedEndpoint : "/users";
+                    String aiParam = "GET " + requestedEndpoint + " (STAFF)";
+                    String execParam = "GET " + target + " (STAFF)";
+                    String expected = "HTTP 403 FORBIDDEN";
+                    if (!matchesExpected(aiExpected, "403", "FORBIDDEN", "ACCESSDENIED", "YETKİSİZ")) {
+                        return new ScenarioResult(aiParam, execParam, expected,
+                                "AI beklenen çıktısı uyumsuz: " + aiExpected, false);
+                    }
                     MvcResult mvcResult = mockMvc.perform(get(target).with(user("staff").roles("STAFF"))).andReturn();
                     int status = mvcResult.getResponse().getStatus();
-                    return new ScenarioResult("GET " + target + " (STAFF)", "HTTP " + status, status == 403);
+                    return new ScenarioResult(aiParam, execParam, expected, "HTTP " + status, status == 403);
                 }
                 default -> {
-                    return new ScenarioResult("-", "Bilinmeyen aksiyon tipi: " + action, false);
+                    return new ScenarioResult("-", "-", "Geçerli aksiyon", "Bilinmeyen aksiyon tipi: " + action, false);
                 }
             }
         } catch (Exception ex) {
-            return new ScenarioResult("-", "Beklenmeyen hata: " + ex.getMessage(), false);
+            return new ScenarioResult("-", "-", "Beklenen hata", "Beklenmeyen hata: " + ex.getMessage(), false);
         }
+    }
+
+    private boolean matchesExpected(String aiExpected, String... acceptedKeywords) {
+        if (aiExpected == null || aiExpected.isBlank()) {
+            return false;
+        }
+        String upper = aiExpected.toUpperCase(Locale.ROOT);
+        for (String keyword : acceptedKeywords) {
+            if (upper.contains(keyword.toUpperCase(Locale.ROOT))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private String stripMarkdownFences(String raw) {
@@ -352,6 +411,12 @@ class AiTestAgentTest {
         }
     }
 
-    private record ScenarioResult(String inputSummary, String actualOutcome, boolean passed) {
+    private record ScenarioResult(
+            String aiSuggestedParam,
+            String executedParam,
+            String expectedOutcome,
+            String actualOutcome,
+            boolean passed
+    ) {
     }
 }

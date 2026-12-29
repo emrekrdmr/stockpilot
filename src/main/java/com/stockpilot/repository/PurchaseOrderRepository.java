@@ -18,4 +18,10 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Lo
     List<PurchaseOrder> findByStatusOrderByCreatedAtDesc(PurchaseOrderStatus status);
 
     long countByStatus(PurchaseOrderStatus status);
+
+    boolean existsByWarehouseIdAndStatusIn(Long warehouseId, List<PurchaseOrderStatus> statuses);
+
+    boolean existsByItemsZoneIdAndStatusIn(Long zoneId, List<PurchaseOrderStatus> statuses);
+
+    boolean existsByItemsProductIdAndStatusIn(Long productId, List<PurchaseOrderStatus> statuses);
 }

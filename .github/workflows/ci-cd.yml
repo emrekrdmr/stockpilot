@@ -7,8 +7,8 @@ on:
     branches: [ main ]
 
 jobs:
-  unit-and-integration-tests:
-    name: 1. Unit & Integration Tests
+  unit-tests:
+    name: 1a. Unit Tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -21,21 +21,46 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      - name: Run Unit and Integration Tests
-        run: mvn -B test -Dtest="*UnitTest,*IntegrationTest"
+      - name: Run Unit Tests
+        run: mvn -B test -Dtest="*UnitTest"
 
-      - name: Upload Surefire Test Reports
+      - name: Upload Unit Surefire Reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: surefire-reports
+          name: unit-surefire-reports
+          path: target/surefire-reports/
+          if-no-files-found: warn
+
+  integration-tests:
+    name: 1b. Integration Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 23 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '23'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Run Integration Tests
+        run: mvn -B test -Dtest="*IntegrationTest"
+
+      - name: Upload Integration Surefire Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-surefire-reports
           path: target/surefire-reports/
           if-no-files-found: warn
 
   e2e-tests:
     name: 2. Selenium E2E Tests
     runs-on: ubuntu-latest
-    needs: unit-and-integration-tests
+    needs: [unit-tests, integration-tests]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -76,13 +101,19 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      - name: Download Surefire Reports from Stage 1
+      - name: Download Unit Surefire Reports
         uses: actions/download-artifact@v4
         with:
-          name: surefire-reports
+          name: unit-surefire-reports
           path: target/surefire-reports/
 
-      - name: Download E2E Surefire Reports from Stage 2
+      - name: Download Integration Surefire Reports
+        uses: actions/download-artifact@v4
+        with:
+          name: integration-surefire-reports
+          path: target/surefire-reports/
+
+      - name: Download E2E Surefire Reports
         uses: actions/download-artifact@v4
         with:
           name: e2e-surefire-reports
@@ -104,7 +135,7 @@ jobs:
   build-and-deploy:
     name: 4. Build, Docker Verify & Deploy
     runs-on: ubuntu-latest
-    needs: [unit-and-integration-tests, e2e-tests, ai-agent-tests]
+    needs: [unit-tests, integration-tests, e2e-tests, ai-agent-tests]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       - name: Checkout repository
@@ -129,17 +160,18 @@ jobs:
       - name: Build Production Docker Image
         run: docker build -t stockpilot:latest .
 
-      - name: Verify Docker Container Deployment (HTTP 200)
+      - name: Verify Docker Container Deployment (HTTP 200 & DB Health)
         run: |
           docker run -d -p 8080:8080 --name stockpilot-app stockpilot:latest
           trap "docker rm -f stockpilot-app || true" EXIT
           for i in $(seq 1 30); do
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/login || true)
-            if [ "$STATUS" = "200" ]; then
-              echo "Deployment verified: HTTP 200 received from http://localhost:8080/login"
+            LOGIN_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/login || true)
+            HEALTH_BODY=$(curl -s http://localhost:8080/actuator/health || true)
+            if [ "$LOGIN_STATUS" = "200" ] && echo "$HEALTH_BODY" | grep -q '"status":"UP"'; then
+              echo "Deployment verified: HTTP 200 /login and Actuator DB Health UP"
               exit 0
             fi
-            echo "Waiting for application startup (attempt $i/30, status=$STATUS)..."
+            echo "Waiting for application startup (attempt $i/30, login=$LOGIN_STATUS, health=$HEALTH_BODY)..."
             sleep 2
           done
           docker logs stockpilot-app
@@ -164,17 +196,19 @@ jobs:
             echo "Error: APP_URL secret is not configured."
             exit 1
           fi
-          TARGET_URL="${APP_URL%/}/login"
+          LOGIN_URL="${APP_URL%/}/login"
+          HEALTH_URL="${APP_URL%/}/actuator/health"
           echo "Waiting 15s for Render deployment to start..."
           sleep 15
           for i in $(seq 1 20); do
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$TARGET_URL" || true)
-            if [ "$STATUS" = "200" ]; then
-              echo "Live Health Check PASSED: HTTP 200 received from $TARGET_URL"
+            LOGIN_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$LOGIN_URL" || true)
+            HEALTH_BODY=$(curl -s "$HEALTH_URL" || true)
+            if [ "$LOGIN_STATUS" = "200" ] && echo "$HEALTH_BODY" | grep -q '"status":"UP"'; then
+              echo "Live Health Check PASSED: HTTP 200 on $LOGIN_URL and DB Health UP on $HEALTH_URL"
               exit 0
             fi
-            echo "Waiting for live app at $TARGET_URL (attempt $i/20, status=$STATUS)..."
+            echo "Waiting for live app (attempt $i/20, login=$LOGIN_STATUS, health=$HEALTH_BODY)..."
             sleep 15
           done
-          echo "Live Health Check FAILED: $TARGET_URL did not return HTTP 200 within timeout."
+          echo "Live Health Check FAILED: $LOGIN_URL or $HEALTH_URL did not report healthy within timeout."
           exit 1

@@ -1,12 +1,16 @@
 package com.stockpilot.controller;
 
+import com.stockpilot.dto.UserCreateRequest;
 import com.stockpilot.entity.enums.RoleName;
+import com.stockpilot.exception.BusinessRuleException;
 import com.stockpilot.service.UserService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -26,15 +30,16 @@ public class UserController {
     }
 
     @PostMapping
-    public String createUser(@RequestParam String username,
-                             @RequestParam String password,
-                             @RequestParam String fullName,
-                             @RequestParam String email,
-                             @RequestParam RoleName roleName,
+    public String createUser(@Valid @ModelAttribute UserCreateRequest form,
+                             BindingResult bindingResult,
                              Authentication auth,
                              RedirectAttributes redirectAttributes) {
-        userService.createUser(username, password, fullName, email, roleName, auth.getName());
-        redirectAttributes.addFlashAttribute("successMessage", "Kullanıcı oluşturuldu: " + username);
+        if (bindingResult.hasErrors()) {
+            throw new BusinessRuleException(bindingResult.getAllErrors().get(0).getDefaultMessage());
+        }
+        userService.createUser(form.getUsername(), form.getPassword(), form.getFullName(),
+                form.getEmail(), form.getRoleName(), auth.getName());
+        redirectAttributes.addFlashAttribute("successMessage", "Kullanıcı oluşturuldu: " + form.getUsername());
         return "redirect:/users";
     }
 

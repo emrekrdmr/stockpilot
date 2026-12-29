@@ -83,6 +83,9 @@ public class SalesOrderService {
             }
 
             BigDecimal unitPrice = req.unitPrice() != null ? req.unitPrice() : product.getSalePrice();
+            if (unitPrice == null || unitPrice.signum() < 0) {
+                throw new BusinessRuleException("Satış siparişi birim fiyatı negatif veya boş olamaz.");
+            }
             SalesOrderItem item = new SalesOrderItem();
             item.setSalesOrder(so);
             item.setProduct(product);

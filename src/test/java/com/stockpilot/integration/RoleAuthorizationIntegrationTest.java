@@ -173,4 +173,38 @@ class RoleAuthorizationIntegrationTest {
         mockMvc.perform(get("/suppliers")).andExpect(status().isOk());
         mockMvc.perform(get("/customers")).andExpect(status().isOk());
     }
+
+    @Test
+    @WithMockUser(username = "staff", roles = {"STAFF"})
+    void staffCannotForgeTransferInMovementType() throws Exception {
+        Warehouse wh = warehouseRepository.findByCode("WH-IST").orElseThrow();
+        StorageZone zone = storageZoneRepository.findByWarehouseId(wh.getId()).get(0);
+        Product product = productRepository.findAll().get(0);
+
+        mockMvc.perform(post("/stocks/movement")
+                        .with(csrf())
+                        .param("productId", product.getId().toString())
+                        .param("warehouseId", wh.getId().toString())
+                        .param("zoneId", zone.getId().toString())
+                        .param("movementType", "TRANSFER_IN")
+                        .param("quantity", "5"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "staff", roles = {"STAFF"})
+    void staffCannotForgeTransferOutMovementType() throws Exception {
+        Warehouse wh = warehouseRepository.findByCode("WH-IST").orElseThrow();
+        StorageZone zone = storageZoneRepository.findByWarehouseId(wh.getId()).get(0);
+        Product product = productRepository.findAll().get(0);
+
+        mockMvc.perform(post("/stocks/movement")
+                        .with(csrf())
+                        .param("productId", product.getId().toString())
+                        .param("warehouseId", wh.getId().toString())
+                        .param("zoneId", zone.getId().toString())
+                        .param("movementType", "TRANSFER_OUT")
+                        .param("quantity", "5"))
+                .andExpect(status().isForbidden());
+    }
 }

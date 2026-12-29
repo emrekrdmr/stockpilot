@@ -313,5 +313,21 @@ class StockServiceUnitTest {
         assertThat(summaries).hasSize(1);
         assertThat(summaries.get(0).currentStock()).isEqualTo(40L);
         assertThat(summaries.get(0).occupancyPercent()).isEqualTo(40.0);
+        assertThat(summaries.get(0).capacityDefined()).isTrue();
+    }
+
+    @Test
+    void getWarehouseOccupancySummaries_zeroCapacity_marksCapacityUndefinedAndDoesNotShow100Percent() {
+        wh1.setCapacity(0);
+        StockBalance sb = new StockBalance();
+        sb.setQuantity(25);
+        when(warehouseRepository.findByActiveTrue()).thenReturn(List.of(wh1));
+        when(stockBalanceRepository.findByWarehouseId(1L)).thenReturn(List.of(sb));
+
+        List<WarehouseOccupancyDto> summaries = stockService.getWarehouseOccupancySummaries();
+
+        assertThat(summaries).hasSize(1);
+        assertThat(summaries.get(0).capacityDefined()).isFalse();
+        assertThat(summaries.get(0).occupancyPercent()).isEqualTo(0.0);
     }
 }

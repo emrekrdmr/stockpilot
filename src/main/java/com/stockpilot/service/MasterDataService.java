@@ -1,6 +1,9 @@
 package com.stockpilot.service;
 
 import com.stockpilot.entity.*;
+import com.stockpilot.entity.enums.PurchaseOrderStatus;
+import com.stockpilot.entity.enums.SalesOrderStatus;
+import com.stockpilot.entity.enums.ShipmentStatus;
 import com.stockpilot.entity.enums.ZoneType;
 import com.stockpilot.exception.BusinessRuleException;
 import com.stockpilot.repository.*;
@@ -23,6 +26,9 @@ public class MasterDataService {
     private final SupplierRepository supplierRepository;
     private final CustomerRepository customerRepository;
     private final StockBalanceRepository stockBalanceRepository;
+    private final PurchaseOrderRepository purchaseOrderRepository;
+    private final SalesOrderRepository salesOrderRepository;
+    private final ShipmentRepository shipmentRepository;
     private final AuditLogService auditLogService;
 
     // --- Warehouses ---
@@ -69,6 +75,7 @@ public class MasterDataService {
         Warehouse warehouse = findWarehouseById(id);
         if (!active && warehouse.isActive()) {
             ensureNoStockOrReservation(stockBalanceRepository.findByWarehouseId(id));
+            ensureNoActiveWarehouseOperations(id);
         }
         warehouse.setActive(active);
         Warehouse saved = warehouseRepository.save(warehouse);
@@ -132,6 +139,7 @@ public class MasterDataService {
         StorageZone zone = findZoneById(id);
         if (!active && zone.isActive()) {
             ensureNoStockOrReservation(stockBalanceRepository.findByZoneId(id));
+            ensureNoActiveZoneOperations(id);
         }
         zone.setActive(active);
         StorageZone saved = storageZoneRepository.save(zone);
@@ -239,6 +247,7 @@ public class MasterDataService {
         Product product = findProductById(id);
         if (!active && product.isActive()) {
             ensureNoStockOrReservation(stockBalanceRepository.findByProductId(id));
+            ensureNoActiveProductOperations(id);
         }
         product.setActive(active);
         Product saved = productRepository.save(product);
@@ -342,6 +351,42 @@ public class MasterDataService {
                         || (b.getReservedQuantity() != null && b.getReservedQuantity() > 0));
         if (hasStockOrReservation) {
             throw new BusinessRuleException("Üzerinde stok veya rezervasyon bulunan kayıt pasife alınamaz.");
+        }
+    }
+
+    private void ensureNoActiveWarehouseOperations(Long warehouseId) {
+        boolean hasPo = purchaseOrderRepository.existsByWarehouseIdAndStatusIn(
+                warehouseId, List.of(PurchaseOrderStatus.DRAFT, PurchaseOrderStatus.APPROVED));
+        boolean hasSo = salesOrderRepository.existsByWarehouseIdAndStatusIn(
+                warehouseId, List.of(SalesOrderStatus.DRAFT, SalesOrderStatus.APPROVED));
+        boolean hasShipment = shipmentRepository.existsBySalesOrderWarehouseIdAndStatusIn(
+                warehouseId, List.of(ShipmentStatus.PREPARING, ShipmentStatus.IN_TRANSIT));
+        if (hasPo || hasSo || hasShipment) {
+            throw new BusinessRuleException("Devam eden satın alma, satış siparişi veya aktif sevkiyat bulunan depo pasife alınamaz.");
+        }
+    }
+
+    private void ensureNoActiveZoneOperations(Long zoneId) {
+        boolean hasPo = purchaseOrderRepository.existsByItemsZoneIdAndStatusIn(
+                zoneId, List.of(PurchaseOrderStatus.DRAFT, PurchaseOrderStatus.APPROVED));
+        boolean hasSo = salesOrderRepository.existsByItemsZoneIdAndStatusIn(
+                zoneId, List.of(SalesOrderStatus.DRAFT, SalesOrderStatus.APPROVED));
+        boolean hasShipment = shipmentRepository.existsBySalesOrderItemsZoneIdAndStatusIn(
+                zoneId, List.of(ShipmentStatus.PREPARING, ShipmentStatus.IN_TRANSIT));
+        if (hasPo || hasSo || hasShipment) {
+            throw new BusinessRuleException("Devam eden satın alma, satış siparişi veya aktif sevkiyat bulunan raf/bölge pasife alınamaz.");
+        }
+    }
+
+    private void ensureNoActiveProductOperations(Long productId) {
+        boolean hasPo = purchaseOrderRepository.existsByItemsProductIdAndStatusIn(
+                productId, List.of(PurchaseOrderStatus.DRAFT, PurchaseOrderStatus.APPROVED));
+        boolean hasSo = salesOrderRepository.existsByItemsProductIdAndStatusIn(
+                productId, List.of(SalesOrderStatus.DRAFT, SalesOrderStatus.APPROVED));
+        boolean hasShipment = shipmentRepository.existsBySalesOrderItemsProductIdAndStatusIn(
+                productId, List.of(ShipmentStatus.PREPARING, ShipmentStatus.IN_TRANSIT));
+        if (hasPo || hasSo || hasShipment) {
+            throw new BusinessRuleException("Devam eden satın alma, satış siparişi veya aktif sevkiyat bulunan ürün pasife alınamaz.");
         }
     }
 }

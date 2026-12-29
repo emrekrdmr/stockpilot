@@ -10,16 +10,19 @@ import com.stockpilot.repository.ShipmentRepository;
 import com.stockpilot.service.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.List;
 
 @Component
 @RequiredArgsConstructor
 public class DataInitializer implements CommandLineRunner {
 
+    private final Environment environment;
     private final RoleRepository roleRepository;
     private final ShipmentRepository shipmentRepository;
     private final UserService userService;
@@ -42,7 +45,20 @@ public class DataInitializer implements CommandLineRunner {
         saveRole(RoleName.MANAGER, "Depo ve operasyon yöneticisi");
         saveRole(RoleName.STAFF, "Depo ve sevkiyat personeli");
 
-        // 2. Users
+        boolean isProd = Arrays.asList(environment.getActiveProfiles()).contains("prod");
+        if (isProd) {
+            String prodAdminPassword = System.getenv("STOCKPILOT_ADMIN_PASSWORD");
+            if (prodAdminPassword == null || prodAdminPassword.isBlank()) {
+                throw new IllegalStateException("Production profilinde STOCKPILOT_ADMIN_PASSWORD ortam değişkeni zorunludur.");
+            }
+            userService.createUser("admin", prodAdminPassword, "Sistem Yöneticisi",
+                    "admin@stockpilot.com", RoleName.ADMIN, "SYSTEM");
+            auditLogService.log("SYSTEM", "PROD_INIT", "DataInitializer", null,
+                    "Production ortamı başlangıç rolleri ve admin hesabı oluşturuldu.");
+            return;
+        }
+
+        // 2. Users (dev/default/test profile)
         String adminPass = resolvePassword("STOCKPILOT_ADMIN_PASSWORD", "admin123");
         String managerPass = resolvePassword("STOCKPILOT_MANAGER_PASSWORD", "manager123");
         String staffPass = resolvePassword("STOCKPILOT_STAFF_PASSWORD", "staff123");

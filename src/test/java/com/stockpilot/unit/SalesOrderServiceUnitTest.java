@@ -303,4 +303,20 @@ class SalesOrderServiceUnitTest {
         assertThatThrownBy(() -> salesOrderService.cancelSalesOrder(2L, "manager"))
                 .isInstanceOf(BusinessRuleException.class);
     }
+
+    @Test
+    void SalesOrderNegativePriceTest() {
+        when(customerRepository.findById(1L)).thenReturn(Optional.of(customer));
+        when(warehouseRepository.findById(1L)).thenReturn(Optional.of(warehouse));
+        when(userRepository.findByUsername("manager")).thenReturn(Optional.of(actor));
+        when(productRepository.findById(101L)).thenReturn(Optional.of(product1));
+        when(storageZoneRepository.findById(10L)).thenReturn(Optional.of(zone));
+
+        assertThatThrownBy(() -> salesOrderService.createSalesOrder(
+                1L, 1L, List.of(new OrderItemRequest(101L, 10L, 2, new BigDecimal("-15.00"))), "manager"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("negatif");
+
+        verify(salesOrderRepository, never()).save(any());
+    }
 }

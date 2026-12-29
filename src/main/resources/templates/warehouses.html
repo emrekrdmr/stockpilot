@@ -47,13 +47,15 @@
                     <div class="border rounded p-2 bg-light">
                         <div class="d-flex justify-content-between small fw-semibold">
                             <span th:text="${occ.warehouseCode() + ' - ' + occ.warehouseName()}"></span>
-                            <span th:text="${#numbers.formatDecimal(occ.occupancyPercent(), 1, 1) + '%'}"></span>
+                            <span th:if="${occ.capacityDefined()}" th:text="${#numbers.formatDecimal(occ.occupancyPercent(), 1, 1) + '%'}"></span>
+                            <span th:unless="${occ.capacityDefined()}" class="text-muted">Tanımsız</span>
                         </div>
                         <div class="progress mt-1" style="height: 8px;">
                             <div class="progress-bar bg-primary" role="progressbar"
-                                 th:style="'width: ' + ${occ.occupancyPercent()} + '%'"></div>
+                                 th:style="'width: ' + (${occ.capacityDefined()} ? ${occ.occupancyPercent()} : 0) + '%'"></div>
                         </div>
-                        <div class="small text-muted mt-1" th:text="${occ.currentStock() + ' / ' + occ.capacity() + ' birim'}"></div>
+                        <div class="small text-muted mt-1"
+                             th:text="${occ.capacityDefined()} ? (${occ.unitBreakdown()} + ' (Kapasite: ' + ${occ.capacity()} + ')') : (${occ.unitBreakdown()} + ' (Kapasite: Tanımsız)')"></div>
                     </div>
                 </div>
             </div>

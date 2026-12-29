@@ -4,7 +4,9 @@ import com.stockpilot.entity.Role;
 import com.stockpilot.entity.StockBalance;
 import com.stockpilot.entity.User;
 import com.stockpilot.entity.Warehouse;
+import com.stockpilot.entity.enums.PurchaseOrderStatus;
 import com.stockpilot.entity.enums.RoleName;
+import com.stockpilot.entity.enums.ShipmentStatus;
 import com.stockpilot.entity.enums.ZoneType;
 import com.stockpilot.exception.BusinessRuleException;
 import com.stockpilot.repository.*;
@@ -43,6 +45,9 @@ class UserAndMasterDataUnitTest {
     @Mock private SupplierRepository supplierRepository;
     @Mock private CustomerRepository customerRepository;
     @Mock private StockBalanceRepository stockBalanceRepository;
+    @Mock private PurchaseOrderRepository purchaseOrderRepository;
+    @Mock private SalesOrderRepository salesOrderRepository;
+    @Mock private ShipmentRepository shipmentRepository;
 
     @InjectMocks
     private UserService userService;
@@ -237,6 +242,65 @@ class UserAndMasterDataUnitTest {
         assertThatThrownBy(() -> masterDataService.toggleWarehouseActive(2L, false, "admin"))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("stok veya rezervasyon");
+
+        verify(warehouseRepository, never()).save(any());
+    }
+
+    @Test
+    void UserBlankFieldTest() {
+        assertThatThrownBy(() -> userService.createUser("  ", "sifre123", "Ad Soyad", "a@b.com", RoleName.STAFF, "admin"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Kullanıcı adı");
+
+        assertThatThrownBy(() -> userService.createUser("user1", "sifre123", " ", "a@b.com", RoleName.STAFF, "admin"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Ad soyad");
+
+        assertThatThrownBy(() -> userService.createUser("user1", "sifre123", "Ad Soyad", "gecersiz-mail", RoleName.STAFF, "admin"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("e-posta");
+
+        assertThatThrownBy(() -> userService.createUser("user1", "12345", "Ad Soyad", "a@b.com", RoleName.STAFF, "admin"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("6 karakter");
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void toggleProductActive_throwsWhenPendingPurchaseOrderExists() {
+        com.stockpilot.entity.Product p = new com.stockpilot.entity.Product();
+        p.setId(5L);
+        p.setSku("SKU-PO");
+        p.setActive(true);
+
+        when(productRepository.findById(5L)).thenReturn(Optional.of(p));
+        when(stockBalanceRepository.findByProductId(5L)).thenReturn(List.of());
+        when(purchaseOrderRepository.existsByItemsProductIdAndStatusIn(
+                5L, List.of(PurchaseOrderStatus.DRAFT, PurchaseOrderStatus.APPROVED))).thenReturn(true);
+
+        assertThatThrownBy(() -> masterDataService.toggleProductActive(5L, false, "admin"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Devam eden");
+
+        verify(productRepository, never()).save(any());
+    }
+
+    @Test
+    void toggleWarehouseActive_throwsWhenInTransitShipmentExists() {
+        Warehouse wh = new Warehouse();
+        wh.setId(8L);
+        wh.setCode("WH-TR");
+        wh.setActive(true);
+
+        when(warehouseRepository.findById(8L)).thenReturn(Optional.of(wh));
+        when(stockBalanceRepository.findByWarehouseId(8L)).thenReturn(List.of());
+        when(shipmentRepository.existsBySalesOrderWarehouseIdAndStatusIn(
+                8L, List.of(ShipmentStatus.PREPARING, ShipmentStatus.IN_TRANSIT))).thenReturn(true);
+
+        assertThatThrownBy(() -> masterDataService.toggleWarehouseActive(8L, false, "admin"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Devam eden");
 
         verify(warehouseRepository, never()).save(any());
     }
