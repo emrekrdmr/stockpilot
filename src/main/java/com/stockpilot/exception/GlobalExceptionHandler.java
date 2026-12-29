@@ -1,6 +1,7 @@
 package com.stockpilot.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
@@ -11,6 +12,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.net.URI;
+
+@Slf4j
 @ControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -19,37 +23,27 @@ public class GlobalExceptionHandler {
                                               HttpServletRequest request,
                                               RedirectAttributes redirectAttributes) {
         redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
-        String referer = request.getHeader("Referer");
-        if (referer != null && !referer.isBlank()) {
-            return "redirect:" + referer;
-        }
-        return "redirect:/dashboard";
+        return resolveSafeRedirect(request);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public String handleDataIntegrityViolation(DataIntegrityViolationException ex,
                                                HttpServletRequest request,
                                                RedirectAttributes redirectAttributes) {
+        log.warn("Veri bütünlüğü ihlali: {}", ex.getMessage());
         redirectAttributes.addFlashAttribute("errorMessage",
                 "Bu kayıt zaten mevcut veya benzersiz alan kuralı ihlal edildi.");
-        String referer = request.getHeader("Referer");
-        if (referer != null && !referer.isBlank()) {
-            return "redirect:" + referer;
-        }
-        return "redirect:/dashboard";
+        return resolveSafeRedirect(request);
     }
 
     @ExceptionHandler(OptimisticLockingFailureException.class)
     public String handleOptimisticLockingFailure(OptimisticLockingFailureException ex,
                                                  HttpServletRequest request,
                                                  RedirectAttributes redirectAttributes) {
+        log.warn("Eşzamanlı güncelleme çakışması: {}", ex.getMessage());
         redirectAttributes.addFlashAttribute("errorMessage",
                 "Kayıt başka bir işlem tarafından güncellendi. Lütfen sayfayı yenileyip tekrar deneyin.");
-        String referer = request.getHeader("Referer");
-        if (referer != null && !referer.isBlank()) {
-            return "redirect:" + referer;
-        }
-        return "redirect:/dashboard";
+        return resolveSafeRedirect(request);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
@@ -63,8 +57,26 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public String handleGenericException(Exception ex, Model model) {
+        log.error("Beklenmeyen sistem hatası", ex);
         model.addAttribute("errorTitle", "Beklenmeyen Hata");
-        model.addAttribute("errorMessage", "İşlem sırasında bir hata oluştu: " + ex.getMessage());
+        model.addAttribute("errorMessage", "İşlem sırasında beklenmeyen bir sistem hatası oluştu. Lütfen daha sonra tekrar deneyin.");
         return "error";
+    }
+
+    private String resolveSafeRedirect(HttpServletRequest request) {
+        String referer = request.getHeader("Referer");
+        if (referer != null && !referer.isBlank()) {
+            try {
+                URI uri = URI.create(referer.trim());
+                String path = uri.getPath();
+                if (path != null && path.startsWith("/") && !path.startsWith("//")) {
+                    String query = uri.getRawQuery();
+                    return "redirect:" + path + (query != null ? "?" + query : "");
+                }
+            } catch (IllegalArgumentException ignored) {
+                // Invalid URI falls back to safe dashboard
+            }
+        }
+        return "redirect:/dashboard";
     }
 }

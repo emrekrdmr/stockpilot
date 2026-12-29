@@ -30,7 +30,11 @@ Uygulama açıldığında örnek hesaplar (`DataInitializer` tarafından yüklen
 - `staff` / `staff123` (`STAFF`)
 
 - **Web Arayüzü:** `http://localhost:8080/`
-- **H2 Veritabanı Konsolu (yalnızca `ADMIN`):** `http://localhost:8080/h2-console`
+- **H2 Veritabanı Konsolu (yalnızca `ADMIN`, `prod` profilinde kapalı):** `http://localhost:8080/h2-console`
+
+### Canlı Ortam (PostgreSQL & `prod` Profili)
+- Üretimde `SPRING_PROFILES_ACTIVE=prod` ve `SPRING_DATASOURCE_URL` (`jdbc:postgresql://...`) tanımlandığında `application-prod.properties` üzerinden PostgreSQL sürücüsü (`org.postgresql:postgresql`) kullanılır ve H2 Console (`spring.h2.console.enabled=false`) otomatik olarak kapatılır.
+- Ek ortam değişkeni verilmezse uygulama varsayılan dosya tabanlı H2 (`./data/stockpilotdb`) ile açılmaya devam eder.
 
 ### Docker ile Çalıştırma
 
@@ -42,11 +46,11 @@ docker run -p 8080:8080 stockpilot:latest
 
 ---
 
-## 4 Katmanlı Test Stratejisi (Toplam 77 Test)
+## 4 Katmanlı Test Stratejisi (Toplam 83 Test)
 
 | Katman | Sınıflar | Sayı | Çalıştırma Komutu |
 | :--- | :--- | :---: | :--- |
-| **1. Unit Tests** | `StockServiceUnitTest`, `PurchaseOrderServiceUnitTest`, `SalesOrderServiceUnitTest`, `ShipmentServiceUnitTest`, `UserAndMasterDataUnitTest` | 42 | `mvn test -Dtest="*UnitTest,*IntegrationTest"` |
+| **1. Unit Tests** | `StockServiceUnitTest`, `PurchaseOrderServiceUnitTest`, `SalesOrderServiceUnitTest`, `ShipmentServiceUnitTest`, `UserAndMasterDataUnitTest` | 48 | `mvn test -Dtest="*UnitTest,*IntegrationTest"` |
 | **2. Integration Tests** | `DataInitializationAndH2IntegrationTest`, `RoleAuthorizationIntegrationTest`, `EndToEndBusinessFlowIntegrationTest` | 24 | `mvn test -Dtest="*UnitTest,*IntegrationTest"` |
 | **3. Selenium E2E Tests** | `StockPilotFullE2ETest` (Headless Chrome, 18 ekran) | 10 | `mvn test -Dtest="*E2ETest"` |
 | **4. AI Agent Tests** | `AiTestAgentTest` (Java `HttpClient` + Gemini API) | 1 | `mvn test -Dtest=AiTestAgentTest` |

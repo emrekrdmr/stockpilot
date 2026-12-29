@@ -293,8 +293,8 @@ class StockServiceUnitTest {
         pOk.setMinStockLevel(10);
 
         when(productRepository.findByActiveTrue()).thenReturn(List.of(pLow, pOk));
-        when(stockBalanceRepository.sumQuantityByProductId(1L)).thenReturn(10L);
-        when(stockBalanceRepository.sumQuantityByProductId(2L)).thenReturn(25L);
+        when(stockBalanceRepository.sumAvailableQuantityByProductId(1L)).thenReturn(10L);
+        when(stockBalanceRepository.sumAvailableQuantityByProductId(2L)).thenReturn(25L);
 
         List<Product> lowProducts = stockService.getLowStockProducts();
 

@@ -111,21 +111,31 @@ public class SalesOrderService {
         User actor = getActor(actorUsername);
         LocalDateTime now = LocalDateTime.now();
 
-        // First validate availability for all items before mutating any reservation
+        // Aggregate requested quantities per (product, warehouse, zone) before mutating any reservation
+        java.util.Map<String, Integer> requestedByKey = new java.util.LinkedHashMap<>();
+        java.util.Map<String, SalesOrderItem> sampleItemByKey = new java.util.LinkedHashMap<>();
         for (SalesOrderItem item : so.getItems()) {
+            String key = item.getProduct().getId() + ":" + so.getWarehouse().getId() + ":" + item.getZone().getId();
+            requestedByKey.merge(key, item.getQuantity(), Integer::sum);
+            sampleItemByKey.putIfAbsent(key, item);
+        }
+
+        for (var entry : requestedByKey.entrySet()) {
+            SalesOrderItem sample = sampleItemByKey.get(entry.getKey());
+            int totalRequested = entry.getValue();
             StockBalance balance = stockBalanceRepository
                     .findByProductIdAndWarehouseIdAndZoneId(
-                            item.getProduct().getId(),
+                            sample.getProduct().getId(),
                             so.getWarehouse().getId(),
-                            item.getZone().getId())
+                            sample.getZone().getId())
                     .orElseThrow(() -> new BusinessRuleException(
-                            "Stok bakiyesi bulunamadı: " + item.getProduct().getSku()
-                                    + " (" + so.getWarehouse().getCode() + "/" + item.getZone().getZoneCode() + ")"));
+                            "Stok bakiyesi bulunamadı: " + sample.getProduct().getSku()
+                                    + " (" + so.getWarehouse().getCode() + "/" + sample.getZone().getZoneCode() + ")"));
 
-            if (balance.getAvailableQuantity() < item.getQuantity()) {
+            if (balance.getAvailableQuantity() < totalRequested) {
                 throw new BusinessRuleException(
-                        "Yetersiz kullanılabilir stok (" + item.getProduct().getSku() + "). "
-                                + "Kullanılabilir: " + balance.getAvailableQuantity() + ", istenen: " + item.getQuantity());
+                        "Yetersiz kullanılabilir stok (" + sample.getProduct().getSku() + "). "
+                                + "Kullanılabilir: " + balance.getAvailableQuantity() + ", istenen: " + totalRequested);
             }
         }
 

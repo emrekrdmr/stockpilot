@@ -43,10 +43,14 @@ public class DataInitializer implements CommandLineRunner {
         saveRole(RoleName.STAFF, "Depo ve sevkiyat personeli");
 
         // 2. Users
-        userService.createUser("admin", "admin123", "Ahmet Yılmaz", "admin@stockpilot.com", RoleName.ADMIN, "SYSTEM");
-        userService.createUser("manager", "manager123", "Elif Demir", "manager@stockpilot.com", RoleName.MANAGER, "admin");
-        userService.createUser("staff", "staff123", "Mehmet Kaya", "staff@stockpilot.com", RoleName.STAFF, "admin");
-        userService.createUser("staff2", "staff123", "Zeynep Arslan", "staff2@stockpilot.com", RoleName.STAFF, "admin");
+        String adminPass = resolvePassword("STOCKPILOT_ADMIN_PASSWORD", "admin123");
+        String managerPass = resolvePassword("STOCKPILOT_MANAGER_PASSWORD", "manager123");
+        String staffPass = resolvePassword("STOCKPILOT_STAFF_PASSWORD", "staff123");
+
+        userService.createUser("admin", adminPass, "Ahmet Yılmaz", "admin@stockpilot.com", RoleName.ADMIN, "SYSTEM");
+        userService.createUser("manager", managerPass, "Elif Demir", "manager@stockpilot.com", RoleName.MANAGER, "admin");
+        userService.createUser("staff", staffPass, "Mehmet Kaya", "staff@stockpilot.com", RoleName.STAFF, "admin");
+        userService.createUser("staff2", staffPass, "Zeynep Arslan", "staff2@stockpilot.com", RoleName.STAFF, "admin");
 
         // 3. Warehouses (3)
         Warehouse whIst = masterDataService.saveWarehouse(null, "WH-IST", "İstanbul Ana Depo", "İstanbul",
@@ -183,5 +187,10 @@ public class DataInitializer implements CommandLineRunner {
         role.setName(name);
         role.setDescription(description);
         return roleRepository.save(role);
+    }
+
+    private String resolvePassword(String envVar, String defaultPassword) {
+        String envValue = System.getenv(envVar);
+        return (envValue != null && !envValue.isBlank()) ? envValue : defaultPassword;
     }
 }

@@ -22,6 +22,7 @@ public class MasterDataService {
     private final ProductRepository productRepository;
     private final SupplierRepository supplierRepository;
     private final CustomerRepository customerRepository;
+    private final StockBalanceRepository stockBalanceRepository;
     private final AuditLogService auditLogService;
 
     // --- Warehouses ---
@@ -44,10 +45,17 @@ public class MasterDataService {
     @Transactional
     public Warehouse saveWarehouse(Long id, String code, String name, String city, String address,
                                    Integer capacity, String actorUsername) {
+        requireNonBlank(code, "Depo kodu");
+        requireNonBlank(name, "Depo adı");
+        requireNonBlank(city, "Şehir");
+        if (capacity != null && capacity < 0) {
+            throw new BusinessRuleException("Depo kapasitesi negatif olamaz.");
+        }
+
         Warehouse warehouse = (id != null) ? findWarehouseById(id) : new Warehouse();
-        warehouse.setCode(code);
-        warehouse.setName(name);
-        warehouse.setCity(city);
+        warehouse.setCode(code.trim());
+        warehouse.setName(name.trim());
+        warehouse.setCity(city.trim());
         warehouse.setAddress(address);
         warehouse.setCapacity(capacity != null ? capacity : 0);
         Warehouse saved = warehouseRepository.save(warehouse);
@@ -59,6 +67,9 @@ public class MasterDataService {
     @Transactional
     public Warehouse toggleWarehouseActive(Long id, boolean active, String actorUsername) {
         Warehouse warehouse = findWarehouseById(id);
+        if (!active && warehouse.isActive()) {
+            ensureNoStockOrReservation(stockBalanceRepository.findByWarehouseId(id));
+        }
         warehouse.setActive(active);
         Warehouse saved = warehouseRepository.save(warehouse);
         auditLogService.log(actorUsername, active ? "ACTIVATE_WAREHOUSE" : "DEACTIVATE_WAREHOUSE",
@@ -90,6 +101,10 @@ public class MasterDataService {
 
     @Transactional
     public StorageZone saveZone(Long id, Long warehouseId, String zoneCode, ZoneType zoneType, String actorUsername) {
+        requireNonBlank(zoneCode, "Bölge kodu");
+        if (zoneType == null) {
+            throw new BusinessRuleException("Bölge tipi belirtilmelidir.");
+        }
         Warehouse warehouse = findWarehouseById(warehouseId);
         if (!warehouse.isActive()) {
             throw new BusinessRuleException("Pasif depoya raf/bölge eklenemez: " + warehouse.getName());
@@ -104,7 +119,7 @@ public class MasterDataService {
             zone = new StorageZone();
         }
         zone.setWarehouse(warehouse);
-        zone.setZoneCode(zoneCode);
+        zone.setZoneCode(zoneCode.trim());
         zone.setZoneType(zoneType);
         StorageZone saved = storageZoneRepository.save(zone);
         auditLogService.log(actorUsername, id != null ? "UPDATE_ZONE" : "CREATE_ZONE",
@@ -115,6 +130,9 @@ public class MasterDataService {
     @Transactional
     public StorageZone toggleZoneActive(Long id, boolean active, String actorUsername) {
         StorageZone zone = findZoneById(id);
+        if (!active && zone.isActive()) {
+            ensureNoStockOrReservation(stockBalanceRepository.findByZoneId(id));
+        }
         zone.setActive(active);
         StorageZone saved = storageZoneRepository.save(zone);
         auditLogService.log(actorUsername, active ? "ACTIVATE_ZONE" : "DEACTIVATE_ZONE",
@@ -130,11 +148,13 @@ public class MasterDataService {
 
     @Transactional
     public Category saveCategory(Long id, String code, String name, String description, String actorUsername) {
+        requireNonBlank(code, "Kategori kodu");
+        requireNonBlank(name, "Kategori adı");
         Category category = (id != null)
                 ? categoryRepository.findById(id).orElseThrow(() -> new BusinessRuleException("Kategori bulunamadı: " + id))
                 : new Category();
-        category.setCode(code);
-        category.setName(name);
+        category.setCode(code.trim());
+        category.setName(name.trim());
         category.setDescription(description);
         Category saved = categoryRepository.save(category);
         auditLogService.log(actorUsername, id != null ? "UPDATE_CATEGORY" : "CREATE_CATEGORY",
@@ -149,11 +169,13 @@ public class MasterDataService {
 
     @Transactional
     public UnitOfMeasure saveUnit(Long id, String code, String name, String actorUsername) {
+        requireNonBlank(code, "Birim kodu");
+        requireNonBlank(name, "Birim adı");
         UnitOfMeasure unit = (id != null)
                 ? unitOfMeasureRepository.findById(id).orElseThrow(() -> new BusinessRuleException("Ölçü birimi bulunamadı: " + id))
                 : new UnitOfMeasure();
-        unit.setCode(code);
-        unit.setName(name);
+        unit.setCode(code.trim());
+        unit.setName(name.trim());
         UnitOfMeasure saved = unitOfMeasureRepository.save(unit);
         auditLogService.log(actorUsername, id != null ? "UPDATE_UNIT" : "CREATE_UNIT",
                 "UnitOfMeasure", saved.getId(), "Birim kaydedildi: " + saved.getCode());
@@ -180,19 +202,31 @@ public class MasterDataService {
     @Transactional
     public Product saveProduct(Long id, String sku, String name, Long categoryId, Long unitId,
                                BigDecimal unitCost, BigDecimal salePrice, Integer minStockLevel, String actorUsername) {
+        requireNonBlank(sku, "SKU");
+        requireNonBlank(name, "Ürün adı");
+        if (minStockLevel == null || minStockLevel < 0) {
+            throw new BusinessRuleException("Minimum stok seviyesi negatif olamaz.");
+        }
+
         Category category = categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new BusinessRuleException("Kategori bulunamadı: " + categoryId));
         UnitOfMeasure unit = unitOfMeasureRepository.findById(unitId)
                 .orElseThrow(() -> new BusinessRuleException("Ölçü birimi bulunamadı: " + unitId));
 
+        BigDecimal resolvedUnitCost = unitCost != null ? unitCost : BigDecimal.ZERO;
+        BigDecimal resolvedSalePrice = salePrice != null ? salePrice : BigDecimal.ZERO;
+        if (resolvedUnitCost.compareTo(BigDecimal.ZERO) < 0 || resolvedSalePrice.compareTo(BigDecimal.ZERO) < 0) {
+            throw new BusinessRuleException("Ürün maliyeti ve satış fiyatı negatif olamaz.");
+        }
+
         Product product = (id != null) ? findProductById(id) : new Product();
-        product.setSku(sku);
-        product.setName(name);
+        product.setSku(sku.trim());
+        product.setName(name.trim());
         product.setCategory(category);
         product.setUnit(unit);
-        product.setUnitCost(unitCost != null ? unitCost : BigDecimal.ZERO);
-        product.setSalePrice(salePrice != null ? salePrice : BigDecimal.ZERO);
-        product.setMinStockLevel(minStockLevel != null ? minStockLevel : 0);
+        product.setUnitCost(resolvedUnitCost);
+        product.setSalePrice(resolvedSalePrice);
+        product.setMinStockLevel(minStockLevel);
 
         Product saved = productRepository.save(product);
         auditLogService.log(actorUsername, id != null ? "UPDATE_PRODUCT" : "CREATE_PRODUCT",
@@ -203,6 +237,9 @@ public class MasterDataService {
     @Transactional
     public Product toggleProductActive(Long id, boolean active, String actorUsername) {
         Product product = findProductById(id);
+        if (!active && product.isActive()) {
+            ensureNoStockOrReservation(stockBalanceRepository.findByProductId(id));
+        }
         product.setActive(active);
         Product saved = productRepository.save(product);
         auditLogService.log(actorUsername, active ? "ACTIVATE_PRODUCT" : "DEACTIVATE_PRODUCT",
@@ -224,11 +261,13 @@ public class MasterDataService {
     @Transactional
     public Supplier saveSupplier(Long id, String taxNo, String name, String contactPerson,
                                  String phone, String email, String actorUsername) {
+        requireNonBlank(taxNo, "Vergi numarası");
+        requireNonBlank(name, "Tedarikçi adı");
         Supplier supplier = (id != null)
                 ? supplierRepository.findById(id).orElseThrow(() -> new BusinessRuleException("Tedarikçi bulunamadı: " + id))
                 : new Supplier();
-        supplier.setTaxNo(taxNo);
-        supplier.setName(name);
+        supplier.setTaxNo(taxNo.trim());
+        supplier.setName(name.trim());
         supplier.setContactPerson(contactPerson);
         supplier.setPhone(phone);
         supplier.setEmail(email);
@@ -263,11 +302,13 @@ public class MasterDataService {
     @Transactional
     public Customer saveCustomer(Long id, String taxNo, String name, String contactPerson,
                                  String phone, String email, String city, String actorUsername) {
+        requireNonBlank(taxNo, "Vergi numarası");
+        requireNonBlank(name, "Müşteri adı");
         Customer customer = (id != null)
                 ? customerRepository.findById(id).orElseThrow(() -> new BusinessRuleException("Müşteri bulunamadı: " + id))
                 : new Customer();
-        customer.setTaxNo(taxNo);
-        customer.setName(name);
+        customer.setTaxNo(taxNo.trim());
+        customer.setName(name.trim());
         customer.setContactPerson(contactPerson);
         customer.setPhone(phone);
         customer.setEmail(email);
@@ -287,5 +328,20 @@ public class MasterDataService {
         auditLogService.log(actorUsername, active ? "ACTIVATE_CUSTOMER" : "DEACTIVATE_CUSTOMER",
                 "Customer", saved.getId(), "Müşteri durumu: " + saved.getName() + " -> " + (active ? "AKTİF" : "PASİF"));
         return saved;
+    }
+
+    private void requireNonBlank(String value, String fieldLabel) {
+        if (value == null || value.isBlank()) {
+            throw new BusinessRuleException(fieldLabel + " boş bırakılamaz.");
+        }
+    }
+
+    private void ensureNoStockOrReservation(List<StockBalance> balances) {
+        boolean hasStockOrReservation = balances.stream()
+                .anyMatch(b -> (b.getQuantity() != null && b.getQuantity() > 0)
+                        || (b.getReservedQuantity() != null && b.getReservedQuantity() > 0));
+        if (hasStockOrReservation) {
+            throw new BusinessRuleException("Üzerinde stok veya rezervasyon bulunan kayıt pasife alınamaz.");
+        }
     }
 }

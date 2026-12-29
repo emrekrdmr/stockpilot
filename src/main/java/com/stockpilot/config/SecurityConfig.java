@@ -1,5 +1,6 @@
 package com.stockpilot.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -14,6 +15,9 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableMethodSecurity
 public class SecurityConfig {
 
+    @Value("${spring.h2.console.enabled:false}")
+    private boolean h2ConsoleEnabled;
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -21,20 +25,22 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        if (h2ConsoleEnabled) {
+            http.csrf(csrf -> csrf.ignoringRequestMatchers("/h2-console/**"))
+                .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()));
+        }
+
         http
-            .csrf(csrf -> csrf
-                .ignoringRequestMatchers("/h2-console/**")
-            )
-            .headers(headers -> headers
-                .frameOptions(frame -> frame.sameOrigin())
-            )
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/login", "/css/**", "/js/**", "/images/**").permitAll()
-                .requestMatchers("/users/**", "/audit-logs/**", "/h2-console/**").hasRole("ADMIN")
-                .requestMatchers("/products/**", "/categories/**", "/warehouses/**",
-                        "/zones/**", "/suppliers/**", "/customers/**").hasAnyRole("ADMIN", "MANAGER")
-                .anyRequest().authenticated()
-            )
+            .authorizeHttpRequests(auth -> {
+                auth.requestMatchers("/login", "/css/**", "/js/**", "/images/**").permitAll();
+                if (h2ConsoleEnabled) {
+                    auth.requestMatchers("/h2-console/**").hasRole("ADMIN");
+                }
+                auth.requestMatchers("/users/**", "/audit-logs/**").hasRole("ADMIN")
+                    .requestMatchers("/products/**", "/categories/**", "/warehouses/**",
+                            "/zones/**", "/suppliers/**", "/customers/**").hasAnyRole("ADMIN", "MANAGER")
+                    .anyRequest().authenticated();
+            })
             .formLogin(form -> form
                 .loginPage("/login")
                 .defaultSuccessUrl("/", true)

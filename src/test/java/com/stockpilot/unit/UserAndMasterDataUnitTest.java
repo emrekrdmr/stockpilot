@@ -1,6 +1,7 @@
 package com.stockpilot.unit;
 
 import com.stockpilot.entity.Role;
+import com.stockpilot.entity.StockBalance;
 import com.stockpilot.entity.User;
 import com.stockpilot.entity.Warehouse;
 import com.stockpilot.entity.enums.RoleName;
@@ -17,6 +18,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,6 +42,7 @@ class UserAndMasterDataUnitTest {
     @Mock private ProductRepository productRepository;
     @Mock private SupplierRepository supplierRepository;
     @Mock private CustomerRepository customerRepository;
+    @Mock private StockBalanceRepository stockBalanceRepository;
 
     @InjectMocks
     private UserService userService;
@@ -157,11 +161,83 @@ class UserAndMasterDataUnitTest {
         p.setActive(true);
 
         when(productRepository.findById(1L)).thenReturn(Optional.of(p));
+        when(stockBalanceRepository.findByProductId(1L)).thenReturn(List.of());
         when(productRepository.save(any())).thenAnswer(i -> i.getArgument(0));
 
         com.stockpilot.entity.Product updated = masterDataService.toggleProductActive(1L, false, "admin");
 
         assertThat(updated.isActive()).isFalse();
         verify(auditLogService).log(eq("admin"), eq("DEACTIVATE_PRODUCT"), eq("Product"), eq(1L), anyString());
+    }
+
+    @Test
+    void saveProduct_throwsWhenMinStockLevelIsNegative() {
+        assertThatThrownBy(() -> masterDataService.saveProduct(
+                null, "SKU-NEG", "Test", 1L, 1L,
+                BigDecimal.TEN, BigDecimal.TEN, -1, "admin"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Minimum stok seviyesi");
+    }
+
+    @Test
+    void saveWarehouse_throwsWhenNameIsBlankOrCapacityNegative() {
+        assertThatThrownBy(() -> masterDataService.saveWarehouse(
+                null, "WH-X", "   ", "İstanbul", "Adres", 100, "admin"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Depo adı");
+
+        assertThatThrownBy(() -> masterDataService.saveWarehouse(
+                null, "WH-X", "Depo X", "İstanbul", "Adres", -5, "admin"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("kapasitesi negatif");
+    }
+
+    @Test
+    void saveCategory_throwsWhenNameIsBlank() {
+        assertThatThrownBy(() -> masterDataService.saveCategory(null, "CAT-1", " ", "Açıklama", "admin"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Kategori adı");
+    }
+
+    @Test
+    void toggleProductActive_throwsWhenProductHasStock() {
+        com.stockpilot.entity.Product p = new com.stockpilot.entity.Product();
+        p.setId(1L);
+        p.setSku("SKU-99");
+        p.setActive(true);
+
+        StockBalance balance = new StockBalance();
+        balance.setQuantity(10);
+        balance.setReservedQuantity(0);
+
+        when(productRepository.findById(1L)).thenReturn(Optional.of(p));
+        when(stockBalanceRepository.findByProductId(1L)).thenReturn(List.of(balance));
+
+        assertThatThrownBy(() -> masterDataService.toggleProductActive(1L, false, "admin"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("stok veya rezervasyon");
+
+        verify(productRepository, never()).save(any());
+    }
+
+    @Test
+    void toggleWarehouseActive_throwsWhenWarehouseHasReservedStock() {
+        Warehouse wh = new Warehouse();
+        wh.setId(2L);
+        wh.setCode("WH-2");
+        wh.setActive(true);
+
+        StockBalance balance = new StockBalance();
+        balance.setQuantity(0);
+        balance.setReservedQuantity(3);
+
+        when(warehouseRepository.findById(2L)).thenReturn(Optional.of(wh));
+        when(stockBalanceRepository.findByWarehouseId(2L)).thenReturn(List.of(balance));
+
+        assertThatThrownBy(() -> masterDataService.toggleWarehouseActive(2L, false, "admin"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("stok veya rezervasyon");
+
+        verify(warehouseRepository, never()).save(any());
     }
 }

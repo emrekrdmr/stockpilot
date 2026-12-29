@@ -187,6 +187,42 @@ class SalesOrderServiceUnitTest {
     }
 
     @Test
+    void approveSalesOrder_duplicateProductLinesExceedingAvailableStockThrows() {
+        SalesOrder so = new SalesOrder();
+        so.setId(2L);
+        so.setSoNumber("SO-DUP");
+        so.setWarehouse(warehouse);
+        so.setStatus(SalesOrderStatus.DRAFT);
+
+        SalesOrderItem item1 = new SalesOrderItem();
+        item1.setProduct(product1);
+        item1.setZone(zone);
+        item1.setQuantity(6);
+
+        SalesOrderItem item2 = new SalesOrderItem();
+        item2.setProduct(product1);
+        item2.setZone(zone);
+        item2.setQuantity(6);
+
+        so.getItems().addAll(List.of(item1, item2));
+
+        StockBalance bal = new StockBalance();
+        bal.setQuantity(10);
+        bal.setReservedQuantity(0); // available = 10 < 6 + 6 = 12
+
+        when(salesOrderRepository.findById(2L)).thenReturn(Optional.of(so));
+        when(userRepository.findByUsername("manager")).thenReturn(Optional.of(actor));
+        when(stockBalanceRepository.findByProductIdAndWarehouseIdAndZoneId(101L, 1L, 10L)).thenReturn(Optional.of(bal));
+
+        assertThatThrownBy(() -> salesOrderService.approveSalesOrder(2L, "manager"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Yetersiz kullanılabilir stok");
+
+        assertThat(bal.getReservedQuantity()).isEqualTo(0);
+        verify(stockBalanceRepository, never()).save(any());
+    }
+
+    @Test
     void approveSalesOrder_throwsWhenNotDraft() {
         SalesOrder so = new SalesOrder();
         so.setId(1L);

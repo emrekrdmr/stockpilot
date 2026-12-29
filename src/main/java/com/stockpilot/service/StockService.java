@@ -47,7 +47,7 @@ public class StockService {
     @Transactional(readOnly = true)
     public List<Product> getLowStockProducts() {
         return productRepository.findByActiveTrue().stream()
-                .filter(product -> stockBalanceRepository.sumQuantityByProductId(product.getId()) <= product.getMinStockLevel())
+                .filter(product -> stockBalanceRepository.sumAvailableQuantityByProductId(product.getId()) <= product.getMinStockLevel())
                 .toList();
     }
 
