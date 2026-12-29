@@ -90,10 +90,10 @@ class AiTestAgentTest {
 
                 YANIT FORMATI: Sadece geçerli JSON döndür (markdown veya ek açıklama ekleme).
                 Her biri tam 1 kez kullanılmak üzere 4 zorunlu action değeri:
-                1. NEGATIVE_PRODUCT_PRICE (expected: "BusinessRuleException")
-                2. INSUFFICIENT_STOCK_OUT (expected: "BusinessRuleException")
-                3. INVALID_SELF_TRANSFER (expected: "BusinessRuleException")
-                4. UNAUTHORIZED_STAFF_ACTION (expected: "403 FORBIDDEN", endpoint: /users, /audit-logs, /products, /warehouses veya /customers)
+                1. NEGATIVE_PRODUCT_PRICE (expected: "BUSINESS_RULE_EXCEPTION")
+                2. INSUFFICIENT_STOCK_OUT (expected: "BUSINESS_RULE_EXCEPTION")
+                3. INVALID_SELF_TRANSFER (expected: "BUSINESS_RULE_EXCEPTION")
+                4. UNAUTHORIZED_STAFF_ACTION (expected: "HTTP_403", endpoint: /users, /audit-logs, /products, /warehouses veya /customers)
 
                 JSON şeması:
                 {
@@ -102,7 +102,7 @@ class AiTestAgentTest {
                     {
                       "action": "NEGATIVE_PRODUCT_PRICE",
                       "description": "Senaryo açıklaması",
-                      "expected": "BusinessRuleException",
+                      "expected": "BUSINESS_RULE_EXCEPTION",
                       "params": { "unitCost": -50, "salePrice": 100, "quantity": 999999, "endpoint": "/users" }
                     }
                   ]
@@ -122,7 +122,10 @@ class AiTestAgentTest {
                                 )
                         ),
                         "description", Map.of("type", "STRING"),
-                        "expected", Map.of("type", "STRING"),
+                        "expected", Map.of(
+                                "type", "STRING",
+                                "enum", List.of("BUSINESS_RULE_EXCEPTION", "HTTP_403")
+                        ),
                         "params", Map.of(
                                 "type", "OBJECT",
                                 "properties", Map.of(
@@ -277,8 +280,8 @@ class AiTestAgentTest {
                         unitCost = new BigDecimal("-50.00");
                     }
                     String execParam = "unitCost=" + unitCost + ", salePrice=" + salePrice;
-                    String expected = "BusinessRuleException";
-                    if (!matchesExpected(aiExpected, "BusinessRuleException", "REJECTED", "ERROR", "HATA")) {
+                    String expected = "BUSINESS_RULE_EXCEPTION";
+                    if (!matchesExactExpected(aiExpected, expected)) {
                         return new ScenarioResult(aiParam, execParam, expected,
                                 "AI beklenen çıktısı uyumsuz: " + aiExpected, false);
                     }
@@ -289,7 +292,7 @@ class AiTestAgentTest {
                                 "AI Negatif Ürün", catId, unitId, unitCost, salePrice, 5, "admin");
                         return new ScenarioResult(aiParam, execParam, expected, "İstisna fırlatılmadı (kabul edildi)", false);
                     } catch (BusinessRuleException ex) {
-                        return new ScenarioResult(aiParam, execParam, expected, "BusinessRuleException: " + ex.getMessage(), true);
+                        return new ScenarioResult(aiParam, execParam, expected, "BUSINESS_RULE_EXCEPTION (" + ex.getMessage() + ")", true);
                     }
                 }
                 case "INSUFFICIENT_STOCK_OUT" -> {
@@ -304,8 +307,8 @@ class AiTestAgentTest {
                     int boundaryQty = available + 1;
                     String aiParam = "sku=" + product.getSku() + ", aiQty=" + aiQty;
                     String execParam = "sku=" + product.getSku() + ", available=" + available + ", testQty=" + boundaryQty;
-                    String expected = "BusinessRuleException";
-                    if (!matchesExpected(aiExpected, "BusinessRuleException", "REJECTED", "ERROR", "HATA")) {
+                    String expected = "BUSINESS_RULE_EXCEPTION";
+                    if (!matchesExactExpected(aiExpected, expected)) {
                         return new ScenarioResult(aiParam, execParam, expected,
                                 "AI beklenen çıktısı uyumsuz: " + aiExpected, false);
                     }
@@ -314,7 +317,7 @@ class AiTestAgentTest {
                                 MovementType.OUT, boundaryQty, "AI Sınır Stok Testi", "manager");
                         return new ScenarioResult(aiParam, execParam, expected, "İstisna fırlatılmadı (çıkış yapıldı)", false);
                     } catch (BusinessRuleException ex) {
-                        return new ScenarioResult(aiParam, execParam, expected, "BusinessRuleException: " + ex.getMessage(), true);
+                        return new ScenarioResult(aiParam, execParam, expected, "BUSINESS_RULE_EXCEPTION (" + ex.getMessage() + ")", true);
                     }
                 }
                 case "INVALID_SELF_TRANSFER" -> {
@@ -323,8 +326,8 @@ class AiTestAgentTest {
                     StorageZone zone = storageZoneRepository.findByWarehouseIdAndActiveTrue(wh.getId()).get(0);
                     Product product = productRepository.findByActiveTrue().get(0);
                     String paramSummary = wh.getCode() + "/" + zone.getZoneCode() + " -> aynı hedef, qty=" + qty;
-                    String expected = "BusinessRuleException";
-                    if (!matchesExpected(aiExpected, "BusinessRuleException", "REJECTED", "ERROR", "HATA")) {
+                    String expected = "BUSINESS_RULE_EXCEPTION";
+                    if (!matchesExactExpected(aiExpected, expected)) {
                         return new ScenarioResult(paramSummary, paramSummary, expected,
                                 "AI beklenen çıktısı uyumsuz: " + aiExpected, false);
                     }
@@ -333,7 +336,7 @@ class AiTestAgentTest {
                                 wh.getId(), zone.getId(), qty, "AI Self Transfer", "manager");
                         return new ScenarioResult(paramSummary, paramSummary, expected, "İstisna fırlatılmadı (transfer yapıldı)", false);
                     } catch (BusinessRuleException ex) {
-                        return new ScenarioResult(paramSummary, paramSummary, expected, "BusinessRuleException: " + ex.getMessage(), true);
+                        return new ScenarioResult(paramSummary, paramSummary, expected, "BUSINESS_RULE_EXCEPTION (" + ex.getMessage() + ")", true);
                     }
                 }
                 case "UNAUTHORIZED_STAFF_ACTION" -> {
@@ -341,14 +344,14 @@ class AiTestAgentTest {
                     String target = RESTRICTED_STAFF_ENDPOINTS.contains(requestedEndpoint) ? requestedEndpoint : "/users";
                     String aiParam = "GET " + requestedEndpoint + " (STAFF)";
                     String execParam = "GET " + target + " (STAFF)";
-                    String expected = "HTTP 403 FORBIDDEN";
-                    if (!matchesExpected(aiExpected, "403", "FORBIDDEN", "ACCESSDENIED", "YETKİSİZ")) {
+                    String expected = "HTTP_403";
+                    if (!matchesExactExpected(aiExpected, expected)) {
                         return new ScenarioResult(aiParam, execParam, expected,
                                 "AI beklenen çıktısı uyumsuz: " + aiExpected, false);
                     }
                     MvcResult mvcResult = mockMvc.perform(get(target).with(user("staff").roles("STAFF"))).andReturn();
                     int status = mvcResult.getResponse().getStatus();
-                    return new ScenarioResult(aiParam, execParam, expected, "HTTP " + status, status == 403);
+                    return new ScenarioResult(aiParam, execParam, expected, "HTTP_" + status, status == 403);
                 }
                 default -> {
                     return new ScenarioResult("-", "-", "Geçerli aksiyon", "Bilinmeyen aksiyon tipi: " + action, false);
@@ -359,17 +362,8 @@ class AiTestAgentTest {
         }
     }
 
-    private boolean matchesExpected(String aiExpected, String... acceptedKeywords) {
-        if (aiExpected == null || aiExpected.isBlank()) {
-            return false;
-        }
-        String upper = aiExpected.toUpperCase(Locale.ROOT);
-        for (String keyword : acceptedKeywords) {
-            if (upper.contains(keyword.toUpperCase(Locale.ROOT))) {
-                return true;
-            }
-        }
-        return false;
+    private boolean matchesExactExpected(String aiExpected, String requiredConstant) {
+        return aiExpected != null && requiredConstant.equalsIgnoreCase(aiExpected.trim());
     }
 
     private HttpResponse<String> sendWithTransientRetry(HttpClient client, HttpRequest request)

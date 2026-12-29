@@ -24,4 +24,6 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Lo
     boolean existsByItemsZoneIdAndStatusIn(Long zoneId, List<PurchaseOrderStatus> statuses);
 
     boolean existsByItemsProductIdAndStatusIn(Long productId, List<PurchaseOrderStatus> statuses);
+
+    boolean existsBySupplierIdAndStatusIn(Long supplierId, List<PurchaseOrderStatus> statuses);
 }

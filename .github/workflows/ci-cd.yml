@@ -160,15 +160,39 @@ jobs:
       - name: Build Production Docker Image
         run: docker build -t stockpilot:latest .
 
-      - name: Verify Docker Container Deployment (HTTP 200 & DB Health)
+      - name: Verify Docker Container Deployment (PostgreSQL + prod profile)
         run: |
-          docker run -d -p 8080:8080 --name stockpilot-app stockpilot:latest
-          trap "docker rm -f stockpilot-app || true" EXIT
+          docker network create stockpilot-ci-net
+          trap "docker rm -f stockpilot-app stockpilot-pg || true; docker network rm stockpilot-ci-net || true" EXIT
+
+          docker run -d --name stockpilot-pg --network stockpilot-ci-net \
+            -e POSTGRES_DB=stockpilot_ci \
+            -e POSTGRES_USER=stockpilot \
+            -e POSTGRES_PASSWORD=stockpilot_ci_pass \
+            postgres:16-alpine
+
+          for i in $(seq 1 20); do
+            if docker exec stockpilot-pg pg_isready -U stockpilot -d stockpilot_ci >/dev/null 2>&1; then
+              echo "PostgreSQL container is ready."
+              break
+            fi
+            echo "Waiting for PostgreSQL (attempt $i/20)..."
+            sleep 2
+          done
+
+          docker run -d -p 8080:8080 --name stockpilot-app --network stockpilot-ci-net \
+            -e SPRING_PROFILES_ACTIVE=prod \
+            -e SPRING_DATASOURCE_URL=jdbc:postgresql://stockpilot-pg:5432/stockpilot_ci \
+            -e SPRING_DATASOURCE_USERNAME=stockpilot \
+            -e SPRING_DATASOURCE_PASSWORD=stockpilot_ci_pass \
+            -e STOCKPILOT_ADMIN_PASSWORD=CiProdAdmin2026! \
+            stockpilot:latest
+
           for i in $(seq 1 30); do
             LOGIN_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/login || true)
             HEALTH_BODY=$(curl -s http://localhost:8080/actuator/health || true)
             if [ "$LOGIN_STATUS" = "200" ] && echo "$HEALTH_BODY" | grep -q '"status":"UP"'; then
-              echo "Deployment verified: HTTP 200 /login and Actuator DB Health UP"
+              echo "Deployment verified: HTTP 200 /login and PostgreSQL Actuator Health UP"
               exit 0
             fi
             echo "Waiting for application startup (attempt $i/30, login=$LOGIN_STATUS, health=$HEALTH_BODY)..."

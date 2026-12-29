@@ -65,13 +65,15 @@ public class GlobalExceptionHandler {
 
     private String resolveSafeRedirect(HttpServletRequest request) {
         String referer = request.getHeader("Referer");
-        if (referer != null && !referer.isBlank()) {
+        if (referer != null && !referer.isBlank() && !referer.contains("\\")) {
             try {
                 URI uri = URI.create(referer.trim());
                 String path = uri.getPath();
-                if (path != null && path.startsWith("/") && !path.startsWith("//")) {
-                    String query = uri.getRawQuery();
-                    return "redirect:" + path + (query != null ? "?" + query : "");
+                String query = uri.getRawQuery();
+                String target = path + (query != null ? "?" + query : "");
+                if (path != null && path.startsWith("/") && !path.startsWith("//")
+                        && !target.contains("\\") && !target.contains("://")) {
+                    return "redirect:" + target;
                 }
             } catch (IllegalArgumentException ignored) {
                 // Invalid URI falls back to safe dashboard

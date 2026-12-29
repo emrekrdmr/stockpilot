@@ -56,9 +56,6 @@ public class StockService {
         return warehouseRepository.findByActiveTrue().stream()
                 .map(wh -> {
                     List<StockBalance> balances = stockBalanceRepository.findByWarehouseId(wh.getId());
-                    long current = balances.stream()
-                            .mapToLong(sb -> sb.getQuantity() != null ? sb.getQuantity() : 0)
-                            .sum();
                     java.util.Map<String, Long> byUnit = new java.util.LinkedHashMap<>();
                     for (StockBalance sb : balances) {
                         long qty = sb.getQuantity() != null ? sb.getQuantity() : 0;
@@ -75,12 +72,9 @@ public class StockService {
                                     .map(e -> e.getValue() + " " + e.getKey())
                                     .collect(java.util.stream.Collectors.joining(", "));
                     boolean capacityDefined = wh.getCapacity() != null && wh.getCapacity() > 0;
-                    double pct = capacityDefined
-                            ? Math.min(100.0, (current * 100.0) / wh.getCapacity())
-                            : 0.0;
                     return new WarehouseOccupancyDto(
                             wh.getId(), wh.getCode(), wh.getName(), wh.getCapacity(),
-                            current, pct, capacityDefined, unitBreakdown);
+                            capacityDefined, unitBreakdown);
                 })
                 .toList();
     }

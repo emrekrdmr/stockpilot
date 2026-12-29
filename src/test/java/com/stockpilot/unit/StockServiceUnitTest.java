@@ -302,22 +302,38 @@ class StockServiceUnitTest {
     }
 
     @Test
-    void getWarehouseOccupancySummaries_calculatesOccupancyPercentage() {
-        StockBalance sb = new StockBalance();
-        sb.setQuantity(40);
+    void getWarehouseOccupancySummaries_groupsByUnitOfMeasureWhenCapacityIsDefined() {
+        UnitOfMeasure unitAdet = new UnitOfMeasure();
+        unitAdet.setCode("ADET");
+        Product pAdet = new Product();
+        pAdet.setUnit(unitAdet);
+
+        UnitOfMeasure unitKg = new UnitOfMeasure();
+        unitKg.setCode("KG");
+        Product pKg = new Product();
+        pKg.setUnit(unitKg);
+
+        StockBalance sb1 = new StockBalance();
+        sb1.setProduct(pAdet);
+        sb1.setQuantity(40);
+
+        StockBalance sb2 = new StockBalance();
+        sb2.setProduct(pKg);
+        sb2.setQuantity(15);
+
         when(warehouseRepository.findByActiveTrue()).thenReturn(List.of(wh1));
-        when(stockBalanceRepository.findByWarehouseId(1L)).thenReturn(List.of(sb));
+        when(stockBalanceRepository.findByWarehouseId(1L)).thenReturn(List.of(sb1, sb2));
 
         List<WarehouseOccupancyDto> summaries = stockService.getWarehouseOccupancySummaries();
 
         assertThat(summaries).hasSize(1);
-        assertThat(summaries.get(0).currentStock()).isEqualTo(40L);
-        assertThat(summaries.get(0).occupancyPercent()).isEqualTo(40.0);
         assertThat(summaries.get(0).capacityDefined()).isTrue();
+        assertThat(summaries.get(0).capacity()).isEqualTo(100);
+        assertThat(summaries.get(0).unitBreakdown()).isEqualTo("40 ADET, 15 KG");
     }
 
     @Test
-    void getWarehouseOccupancySummaries_zeroCapacity_marksCapacityUndefinedAndDoesNotShow100Percent() {
+    void getWarehouseOccupancySummaries_zeroCapacity_marksCapacityUndefined() {
         wh1.setCapacity(0);
         StockBalance sb = new StockBalance();
         sb.setQuantity(25);
@@ -328,6 +344,6 @@ class StockServiceUnitTest {
 
         assertThat(summaries).hasSize(1);
         assertThat(summaries.get(0).capacityDefined()).isFalse();
-        assertThat(summaries.get(0).occupancyPercent()).isEqualTo(0.0);
+        assertThat(summaries.get(0).unitBreakdown()).isEqualTo("25 BİRİM");
     }
 }

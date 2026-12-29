@@ -24,4 +24,6 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
     boolean existsByItemsZoneIdAndStatusIn(Long zoneId, List<SalesOrderStatus> statuses);
 
     boolean existsByItemsProductIdAndStatusIn(Long productId, List<SalesOrderStatus> statuses);
+
+    boolean existsByCustomerIdAndStatusIn(Long customerId, List<SalesOrderStatus> statuses);
 }

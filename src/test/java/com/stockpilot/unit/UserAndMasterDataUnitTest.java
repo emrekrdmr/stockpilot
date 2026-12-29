@@ -1,11 +1,14 @@
 package com.stockpilot.unit;
 
+import com.stockpilot.entity.Customer;
 import com.stockpilot.entity.Role;
 import com.stockpilot.entity.StockBalance;
+import com.stockpilot.entity.Supplier;
 import com.stockpilot.entity.User;
 import com.stockpilot.entity.Warehouse;
 import com.stockpilot.entity.enums.PurchaseOrderStatus;
 import com.stockpilot.entity.enums.RoleName;
+import com.stockpilot.entity.enums.SalesOrderStatus;
 import com.stockpilot.entity.enums.ShipmentStatus;
 import com.stockpilot.entity.enums.ZoneType;
 import com.stockpilot.exception.BusinessRuleException;
@@ -303,5 +306,41 @@ class UserAndMasterDataUnitTest {
                 .hasMessageContaining("Devam eden");
 
         verify(warehouseRepository, never()).save(any());
+    }
+
+    @Test
+    void toggleSupplierActive_throwsWhenPendingPurchaseOrderExists() {
+        Supplier supplier = new Supplier();
+        supplier.setId(3L);
+        supplier.setName("Tedarikçi X");
+        supplier.setActive(true);
+
+        when(supplierRepository.findById(3L)).thenReturn(Optional.of(supplier));
+        when(purchaseOrderRepository.existsBySupplierIdAndStatusIn(
+                3L, List.of(PurchaseOrderStatus.DRAFT, PurchaseOrderStatus.APPROVED))).thenReturn(true);
+
+        assertThatThrownBy(() -> masterDataService.toggleSupplierActive(3L, false, "admin"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Devam eden");
+
+        verify(supplierRepository, never()).save(any());
+    }
+
+    @Test
+    void toggleCustomerActive_throwsWhenPendingSalesOrderExists() {
+        Customer customer = new Customer();
+        customer.setId(4L);
+        customer.setName("Müşteri Y");
+        customer.setActive(true);
+
+        when(customerRepository.findById(4L)).thenReturn(Optional.of(customer));
+        when(salesOrderRepository.existsByCustomerIdAndStatusIn(
+                4L, List.of(SalesOrderStatus.DRAFT, SalesOrderStatus.APPROVED))).thenReturn(true);
+
+        assertThatThrownBy(() -> masterDataService.toggleCustomerActive(4L, false, "admin"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Devam eden");
+
+        verify(customerRepository, never()).save(any());
     }
 }

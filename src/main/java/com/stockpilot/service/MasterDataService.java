@@ -290,6 +290,13 @@ public class MasterDataService {
     public Supplier toggleSupplierActive(Long id, boolean active, String actorUsername) {
         Supplier supplier = supplierRepository.findById(id)
                 .orElseThrow(() -> new BusinessRuleException("Tedarikçi bulunamadı: " + id));
+        if (!active && supplier.isActive()) {
+            boolean hasActivePo = purchaseOrderRepository.existsBySupplierIdAndStatusIn(
+                    id, List.of(PurchaseOrderStatus.DRAFT, PurchaseOrderStatus.APPROVED));
+            if (hasActivePo) {
+                throw new BusinessRuleException("Devam eden satın alma siparişi bulunan tedarikçi pasife alınamaz.");
+            }
+        }
         supplier.setActive(active);
         Supplier saved = supplierRepository.save(supplier);
         auditLogService.log(actorUsername, active ? "ACTIVATE_SUPPLIER" : "DEACTIVATE_SUPPLIER",
@@ -332,6 +339,13 @@ public class MasterDataService {
     public Customer toggleCustomerActive(Long id, boolean active, String actorUsername) {
         Customer customer = customerRepository.findById(id)
                 .orElseThrow(() -> new BusinessRuleException("Müşteri bulunamadı: " + id));
+        if (!active && customer.isActive()) {
+            boolean hasActiveSo = salesOrderRepository.existsByCustomerIdAndStatusIn(
+                    id, List.of(SalesOrderStatus.DRAFT, SalesOrderStatus.APPROVED));
+            if (hasActiveSo) {
+                throw new BusinessRuleException("Devam eden satış siparişi bulunan müşteri pasife alınamaz.");
+            }
+        }
         customer.setActive(active);
         Customer saved = customerRepository.save(customer);
         auditLogService.log(actorUsername, active ? "ACTIVATE_CUSTOMER" : "DEACTIVATE_CUSTOMER",
