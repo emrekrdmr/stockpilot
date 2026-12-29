@@ -55,13 +55,13 @@ docker run -p 8080:8080 stockpilot:latest
 
 ---
 
-## 4 Katmanlı Test Stratejisi (Toplam 92 Test)
+## 4 Katmanlı Test Stratejisi (Toplam 94 Test)
 
-> **Dağılım Notu:** 55 Birim + 26 Entegrasyon + 10 Selenium E2E = **91 Surefire raporu** + ayrı CI job'unda çalışan **1 dinamik `AiTestAgentTest`** = **Toplam 92 Test**.
+> **Dağılım Notu:** 57 Birim + 26 Entegrasyon + 10 Selenium E2E = **93 Surefire raporu** + ayrı CI job'unda çalışan **1 dinamik `AiTestAgentTest`** = **Toplam 94 Test**.
 
 | Katman | Sınıflar | Sayı | Çalıştırma Komutu |
 | :--- | :--- | :---: | :--- |
-| **1. Unit Tests** | `StockServiceUnitTest`, `PurchaseOrderServiceUnitTest`, `SalesOrderServiceUnitTest`, `ShipmentServiceUnitTest`, `UserAndMasterDataUnitTest` | 55 | `mvn test -Dtest="*UnitTest"` |
+| **1. Unit Tests** | `StockServiceUnitTest`, `PurchaseOrderServiceUnitTest`, `SalesOrderServiceUnitTest`, `ShipmentServiceUnitTest`, `UserAndMasterDataUnitTest` | 57 | `mvn test -Dtest="*UnitTest"` |
 | **2. Integration Tests** | `DataInitializationAndH2IntegrationTest`, `RoleAuthorizationIntegrationTest`, `EndToEndBusinessFlowIntegrationTest` | 26 | `mvn test -Dtest="*IntegrationTest"` |
 | **3. Selenium E2E Tests** | `StockPilotFullE2ETest` (Headless Chrome, 18 ekran) | 10 | `mvn test -Dtest="*E2ETest"` |
 | **4. AI Agent Tests** | `AiTestAgentTest` (Java `HttpClient` + Gemini API) | 1 | `mvn test -Dtest=AiTestAgentTest` |

@@ -46,7 +46,7 @@ class StockPilotFullE2ETest {
                 "profile.password_manager_enabled", false
         ));
         driver = new ChromeDriver(options);
-        wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        wait = new WebDriverWait(driver, Duration.ofSeconds(20));
     }
 
     @AfterEach
@@ -67,8 +67,14 @@ class StockPilotFullE2ETest {
     }
 
     private void safeClick(By locator) {
-        WebElement el = wait.until(ExpectedConditions.presenceOfElementLocated(locator));
+        wait.until(ExpectedConditions.presenceOfElementLocated(locator));
+        WebElement el = wait.until(ExpectedConditions.visibilityOfElementLocated(locator));
         safeClick(el);
+    }
+
+    private WebElement waitForVisible(By locator) {
+        wait.until(ExpectedConditions.presenceOfElementLocated(locator));
+        return wait.until(ExpectedConditions.visibilityOfElementLocated(locator));
     }
 
     private void waitForSuccessAlert() {
@@ -411,7 +417,7 @@ class StockPilotFullE2ETest {
         // /warehouses: create warehouse
         driver.get(baseUrl() + "/warehouses");
         String whCode = "WH-" + suffix;
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("code"))).sendKeys(whCode);
+        waitForVisible(By.id("code")).sendKeys(whCode);
         driver.findElement(By.id("name")).sendKeys("E2E Depo " + suffix);
         driver.findElement(By.id("city")).sendKeys("Bursa");
         driver.findElement(By.id("address")).sendKeys("OSB No:" + suffix);

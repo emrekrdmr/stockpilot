@@ -162,7 +162,7 @@ class AiTestAgentTest {
         String envModel = System.getenv("GEMINI_MODEL");
         String primaryModel = (envModel != null && !envModel.isBlank()) ? envModel.trim() : DEFAULT_GEMINI_MODEL;
         LinkedHashSet<String> modelCandidates = new LinkedHashSet<>(List.of(
-                primaryModel, "gemini-2.5-flash", "gemini-2.5-flash-lite"
+                primaryModel, "gemini-3.8-flash"
         ));
 
         HttpClient client = HttpClient.newBuilder()
@@ -374,7 +374,11 @@ class AiTestAgentTest {
                     .POST(HttpRequest.BodyPublishers.ofString(requestBody))
                     .build();
             lastResponse = sendWithTransientRetry(client, request);
-            if (lastResponse.statusCode() != 503 && lastResponse.statusCode() != 429) {
+            int status = lastResponse.statusCode();
+            if (status == 401 || status == 403) {
+                return lastResponse;
+            }
+            if (status != 503 && status != 429 && status != 404) {
                 return lastResponse;
             }
             Thread.sleep(2000);
