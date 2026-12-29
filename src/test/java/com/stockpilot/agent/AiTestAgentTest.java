@@ -109,9 +109,51 @@ class AiTestAgentTest {
                 }
                 """.formatted(surefireSummary, codeContext);
 
+        Map<String, Object> scenarioItemSchema = Map.of(
+                "type", "OBJECT",
+                "properties", Map.of(
+                        "action", Map.of(
+                                "type", "STRING",
+                                "enum", List.of(
+                                        "NEGATIVE_PRODUCT_PRICE",
+                                        "INSUFFICIENT_STOCK_OUT",
+                                        "INVALID_SELF_TRANSFER",
+                                        "UNAUTHORIZED_STAFF_ACTION"
+                                )
+                        ),
+                        "description", Map.of("type", "STRING"),
+                        "expected", Map.of("type", "STRING"),
+                        "params", Map.of(
+                                "type", "OBJECT",
+                                "properties", Map.of(
+                                        "unitCost", Map.of("type", "NUMBER"),
+                                        "salePrice", Map.of("type", "NUMBER"),
+                                        "quantity", Map.of("type", "INTEGER"),
+                                        "endpoint", Map.of("type", "STRING")
+                                )
+                        )
+                ),
+                "required", List.of("action", "description", "expected", "params")
+        );
+
+        Map<String, Object> responseSchema = Map.of(
+                "type", "OBJECT",
+                "properties", Map.of(
+                        "summary", Map.of("type", "STRING"),
+                        "scenarios", Map.of(
+                                "type", "ARRAY",
+                                "items", scenarioItemSchema
+                        )
+                ),
+                "required", List.of("summary", "scenarios")
+        );
+
         String requestBody = objectMapper.writeValueAsString(Map.of(
                 "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))),
-                "generationConfig", Map.of("responseMimeType", "application/json")
+                "generationConfig", Map.of(
+                        "responseMimeType", "application/json",
+                        "responseSchema", responseSchema
+                )
         ));
 
         String envModel = System.getenv("GEMINI_MODEL");
@@ -130,34 +172,46 @@ class AiTestAgentTest {
                 .POST(HttpRequest.BodyPublishers.ofString(requestBody))
                 .build();
 
-        HttpResponse<String> response = null;
-        int maxAttempts = 3;
-        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-            response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() != 503 && response.statusCode() != 429) {
-                break;
+        String lastRawText = "";
+        String summary = "Özet üretilmedi.";
+        JsonNode scenarios = null;
+        int maxParseAttempts = 3; // 1 ilk deneme + en fazla 2 yeniden deneme
+
+        for (int parseAttempt = 1; parseAttempt <= maxParseAttempts; parseAttempt++) {
+            HttpResponse<String> response = sendWithTransientRetry(client, request);
+            if (response.statusCode() != 200) {
+                fail("Gemini API HTTP " + response.statusCode() + " hatası döndü: " + previewRaw(response.body(), 500));
             }
-            if (attempt < maxAttempts) {
-                Thread.sleep(3000);
+
+            JsonNode root = objectMapper.readTree(response.body());
+            lastRawText = root.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText("");
+            String cleanedJson = stripMarkdownFences(lastRawText);
+            if (cleanedJson.isBlank()) {
+                continue;
+            }
+
+            try {
+                JsonNode agentPayload = objectMapper.readTree(cleanedJson);
+                if (agentPayload.isObject()) {
+                    summary = agentPayload.path("summary").asText("Özet üretilmedi.");
+                } else {
+                    summary = "Gemini API doğrudan senaryo dizisi üretti.";
+                }
+                JsonNode extracted = extractScenariosArray(agentPayload);
+                if (hasFourValidDistinctScenarios(extracted)) {
+                    scenarios = extracted;
+                    break;
+                }
+                scenarios = extracted;
+            } catch (Exception ignored) {
+                // Geçersiz JSON durumunda yeniden deneme yapılır
             }
         }
 
-        if (response.statusCode() != 200) {
-            fail("Gemini API HTTP " + response.statusCode() + " hatası döndü (3 deneme sonrası): " + response.body());
-        }
-
-        JsonNode root = objectMapper.readTree(response.body());
-        String rawJson = root.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText("");
-        String cleanedJson = stripMarkdownFences(rawJson);
-        if (cleanedJson.isBlank()) {
-            fail("Gemini API boş JSON yanıtı döndürdü.");
-        }
-
-        JsonNode agentPayload = objectMapper.readTree(cleanedJson);
-        String summary = agentPayload.path("summary").asText("Özet üretilmedi.");
-        JsonNode scenarios = agentPayload.path("scenarios");
-        if (!scenarios.isArray() || scenarios.size() < 4) {
-            fail("Gemini API en az 4 senaryo üretmeliydi, gelen sayı: " + scenarios.size());
+        if (scenarios == null || !hasFourValidDistinctScenarios(scenarios)) {
+            int count = scenarios != null && scenarios.isArray() ? scenarios.size() : 0;
+            fail("Gemini API 3 deneme sonunda 4 geçerli ve farklı senaryo üretemedi (gelen sayı: "
+                    + count + "). Ham yanıt (ilk 500 karakter): " + previewRaw(lastRawText, 500));
         }
 
         Set<String> seenActions = new HashSet<>();
@@ -318,16 +372,76 @@ class AiTestAgentTest {
         return false;
     }
 
-    private String stripMarkdownFences(String raw) {
-        String trimmed = raw.trim();
-        if (trimmed.startsWith("```")) {
-            int firstNewline = trimmed.indexOf('\n');
-            int lastFence = trimmed.lastIndexOf("```");
-            if (firstNewline > 0 && lastFence > firstNewline) {
-                return trimmed.substring(firstNewline + 1, lastFence).trim();
+    private HttpResponse<String> sendWithTransientRetry(HttpClient client, HttpRequest request)
+            throws IOException, InterruptedException {
+        HttpResponse<String> response = null;
+        int maxAttempts = 3;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 503 && response.statusCode() != 429) {
+                return response;
+            }
+            if (attempt < maxAttempts) {
+                Thread.sleep(3000);
             }
         }
-        return trimmed;
+        return response;
+    }
+
+    private JsonNode extractScenariosArray(JsonNode agentPayload) {
+        if (agentPayload == null) {
+            return objectMapper.createArrayNode();
+        }
+        if (agentPayload.isArray()) {
+            return agentPayload;
+        }
+        if (agentPayload.isObject()) {
+            for (String key : List.of("scenarios", "tests", "testCases")) {
+                JsonNode candidate = agentPayload.get(key);
+                if (candidate != null && candidate.isArray()) {
+                    return candidate;
+                }
+            }
+            Iterator<Map.Entry<String, JsonNode>> fields = agentPayload.fields();
+            while (fields.hasNext()) {
+                JsonNode value = fields.next().getValue();
+                if (value != null && value.isArray()) {
+                    return value;
+                }
+            }
+        }
+        return objectMapper.createArrayNode();
+    }
+
+    private boolean hasFourValidDistinctScenarios(JsonNode scenarios) {
+        if (scenarios == null || !scenarios.isArray() || scenarios.size() < 4) {
+            return false;
+        }
+        Set<String> actions = new HashSet<>();
+        for (JsonNode s : scenarios) {
+            String action = s.path("action").asText("");
+            if (REQUIRED_ACTIONS.contains(action)) {
+                actions.add(action);
+            }
+        }
+        return actions.containsAll(REQUIRED_ACTIONS);
+    }
+
+    private String previewRaw(String raw, int maxLen) {
+        if (raw == null) {
+            return "";
+        }
+        return raw.length() <= maxLen ? raw : raw.substring(0, maxLen) + "...";
+    }
+
+    private String stripMarkdownFences(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String trimmed = raw.trim();
+        trimmed = trimmed.replaceAll("(?s)^```(?:json)?\\s*", "");
+        trimmed = trimmed.replaceAll("(?s)\\s*```$", "");
+        return trimmed.trim();
     }
 
     private void writeReports(String content) throws IOException {
