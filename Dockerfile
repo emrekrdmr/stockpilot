@@ -12,7 +12,9 @@ RUN mvn -B -Dmaven.wagon.http.retryHandler.count=5 clean package -DskipTests
 FROM eclipse-temurin:23-jre
 
 ARG GIT_COMMIT_SHA=local-dev
+ARG RENDER_GIT_COMMIT=local-dev
 ENV GIT_COMMIT_SHA=${GIT_COMMIT_SHA}
+ENV RENDER_GIT_COMMIT=${RENDER_GIT_COMMIT}
 
 WORKDIR /app
 
