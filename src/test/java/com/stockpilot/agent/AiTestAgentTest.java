@@ -292,14 +292,35 @@ class AiTestAgentTest {
                 }
                 case "INSUFFICIENT_STOCK_OUT" -> {
                     int aiQty = params.path("quantity").asInt(999999);
-                    Warehouse wh = warehouseRepository.findByCode("WH-IST").orElseThrow();
-                    StorageZone zone = storageZoneRepository.findByWarehouseIdAndActiveTrue(wh.getId()).get(0);
-                    Product product = productRepository.findByActiveTrue().get(0);
-                    int available = stockBalanceRepository
-                            .findByProductIdAndWarehouseIdAndZoneId(product.getId(), wh.getId(), zone.getId())
-                            .map(StockBalance::getAvailableQuantity)
-                            .orElse(0);
-                    int boundaryQty = available + 1;
+                    StockBalance positiveBalance = stockBalanceRepository.findAll().stream()
+                            .filter(b -> b.getProduct() != null && b.getProduct().isActive()
+                                    && b.getWarehouse() != null && b.getWarehouse().isActive()
+                                    && b.getZone() != null && b.getZone().isActive()
+                                    && b.getAvailableQuantity() > 0)
+                            .findFirst()
+                            .orElse(null);
+
+                    Warehouse wh;
+                    StorageZone zone;
+                    Product product;
+                    int available;
+                    int boundaryQty;
+                    if (positiveBalance != null && positiveBalance.getAvailableQuantity() < Integer.MAX_VALUE) {
+                        wh = positiveBalance.getWarehouse();
+                        zone = positiveBalance.getZone();
+                        product = positiveBalance.getProduct();
+                        available = positiveBalance.getAvailableQuantity();
+                        boundaryQty = available + 1;
+                    } else {
+                        Long catId = categoryRepository.findAll().get(0).getId();
+                        Long unitId = unitOfMeasureRepository.findAll().get(0).getId();
+                        product = masterDataService.saveProduct(null, "SKU-AI-ZERO-" + System.currentTimeMillis(),
+                                "AI Sıfır Stok Ürün", catId, unitId, BigDecimal.TEN, BigDecimal.TEN, 1, "admin");
+                        wh = warehouseRepository.findByActiveTrue().get(0);
+                        zone = storageZoneRepository.findByWarehouseIdAndActiveTrue(wh.getId()).get(0);
+                        available = 0;
+                        boundaryQty = 1;
+                    }
                     String aiParam = "sku=" + product.getSku() + ", aiQty=" + aiQty;
                     String execParam = "sku=" + product.getSku() + ", available=" + available + ", testQty=" + boundaryQty;
                     String expected = "BUSINESS_RULE_EXCEPTION";

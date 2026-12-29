@@ -11,6 +11,9 @@ RUN mvn -B -Dmaven.wagon.http.retryHandler.count=5 clean package -DskipTests
 # Stage 2: Runtime with JRE 23
 FROM eclipse-temurin:23-jre
 
+ARG GIT_COMMIT_SHA=local-dev
+ENV GIT_COMMIT_SHA=${GIT_COMMIT_SHA}
+
 WORKDIR /app
 
 COPY --from=builder /app/target/stockpilot-*.jar app.jar

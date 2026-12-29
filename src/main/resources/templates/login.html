@@ -36,7 +36,7 @@
         <button type="submit" id="login-submit" class="btn btn-primary w-100 fw-semibold">Giriş Yap</button>
     </form>
 
-    <div class="mt-4 p-3 bg-light rounded border small">
+    <div th:if="${showDemoCredentials}" class="mt-4 p-3 bg-light rounded border small">
         <div class="fw-semibold mb-1 text-secondary">Örnek Test Hesapları:</div>
         <div><code>admin</code> / <code>admin123</code> (ADMIN)</div>
         <div><code>manager</code> / <code>manager123</code> (MANAGER)</div>

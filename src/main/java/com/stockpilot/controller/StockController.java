@@ -25,6 +25,7 @@ public class StockController {
     @GetMapping
     public String listStocks(Model model) {
         model.addAttribute("balances", stockService.findAllBalances());
+        model.addAttribute("lowStockProductIds", stockService.getLowStockProductIds());
         return "stocks";
     }
 

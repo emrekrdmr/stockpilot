@@ -246,4 +246,35 @@ class PurchaseOrderServiceUnitTest {
         assertThat(purchaseOrderService.cancelPurchaseOrder(1L, "manager").getStatus()).isEqualTo(PurchaseOrderStatus.CANCELLED);
         assertThat(purchaseOrderService.cancelPurchaseOrder(2L, "manager").getStatus()).isEqualTo(PurchaseOrderStatus.CANCELLED);
     }
+
+    @Test
+    void receivePurchaseOrder_throwsWhenTotalQuantityOverflowsIntegerMax() {
+        PurchaseOrder po = new PurchaseOrder();
+        po.setId(55L);
+        po.setPoNumber("PO-OVF");
+        po.setSupplier(supplier);
+        po.setWarehouse(warehouse);
+        po.setStatus(PurchaseOrderStatus.APPROVED);
+
+        PurchaseOrderItem item = new PurchaseOrderItem();
+        item.setPurchaseOrder(po);
+        item.setProduct(product);
+        item.setZone(zone);
+        item.setOrderedQty(10);
+        po.getItems().add(item);
+
+        StockBalance balance = new StockBalance();
+        balance.setQuantity(Integer.MAX_VALUE - 5);
+        balance.setReservedQuantity(0);
+
+        when(purchaseOrderRepository.findById(55L)).thenReturn(Optional.of(po));
+        when(userRepository.findByUsername("manager")).thenReturn(Optional.of(actor));
+        when(stockBalanceRepository.findByProductIdAndWarehouseIdAndZoneId(100L, 1L, 10L)).thenReturn(Optional.of(balance));
+
+        assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(55L, "manager"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("maksimum sınırı aşıyor");
+
+        verify(stockBalanceRepository, never()).save(any());
+    }
 }

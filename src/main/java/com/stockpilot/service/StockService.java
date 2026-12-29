@@ -52,6 +52,13 @@ public class StockService {
     }
 
     @Transactional(readOnly = true)
+    public java.util.Set<Long> getLowStockProductIds() {
+        return getLowStockProducts().stream()
+                .map(Product::getId)
+                .collect(java.util.stream.Collectors.toSet());
+    }
+
+    @Transactional(readOnly = true)
     public List<WarehouseOccupancyDto> getWarehouseOccupancySummaries() {
         return warehouseRepository.findByActiveTrue().stream()
                 .map(wh -> {

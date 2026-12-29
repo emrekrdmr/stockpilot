@@ -349,4 +349,33 @@ class SalesOrderServiceUnitTest {
 
         verify(stockBalanceRepository, never()).save(any());
     }
+
+    @Test
+    void cancelSalesOrder_approved_throwsWhenReservedQuantityIsInsufficient() {
+        SalesOrder so = new SalesOrder();
+        so.setId(88L);
+        so.setSoNumber("SO-RES-LOW");
+        so.setWarehouse(warehouse);
+        so.setStatus(SalesOrderStatus.APPROVED);
+
+        SalesOrderItem item = new SalesOrderItem();
+        item.setProduct(product1);
+        item.setZone(zone);
+        item.setQuantity(10);
+        so.getItems().add(item);
+
+        StockBalance balance = new StockBalance();
+        balance.setQuantity(20);
+        balance.setReservedQuantity(4);
+
+        when(salesOrderRepository.findById(88L)).thenReturn(Optional.of(so));
+        when(userRepository.findByUsername("manager")).thenReturn(Optional.of(actor));
+        when(stockBalanceRepository.findByProductIdAndWarehouseIdAndZoneId(101L, 1L, 10L)).thenReturn(Optional.of(balance));
+
+        assertThatThrownBy(() -> salesOrderService.cancelSalesOrder(88L, "manager"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Rezerve stok miktarı");
+
+        verify(stockBalanceRepository, never()).save(any());
+    }
 }

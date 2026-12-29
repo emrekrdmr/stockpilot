@@ -58,9 +58,12 @@ public class ShipmentService {
             if (balance.getQuantity() < item.getQuantity()) {
                 throw new BusinessRuleException("Fiziksel stok yetersiz: " + item.getProduct().getSku());
             }
+            if (balance.getReservedQuantity() < item.getQuantity()) {
+                throw new BusinessRuleException("Rezerve stok miktarı sipariş miktarından düşük.");
+            }
 
             balance.setQuantity(balance.getQuantity() - item.getQuantity());
-            balance.setReservedQuantity(Math.max(0, balance.getReservedQuantity() - item.getQuantity()));
+            balance.setReservedQuantity(balance.getReservedQuantity() - item.getQuantity());
             balance.setUpdatedAt(now);
             stockBalanceRepository.save(balance);
 
@@ -128,15 +131,18 @@ public class ShipmentService {
 
         if (shipment.getStatus() == ShipmentStatus.PREPARING) {
             for (SalesOrderItem item : so.getItems()) {
-                stockBalanceRepository.findByProductIdAndWarehouseIdAndZoneId(
+                StockBalance balance = stockBalanceRepository.findByProductIdAndWarehouseIdAndZoneId(
                         item.getProduct().getId(),
                         so.getWarehouse().getId(),
                         item.getZone().getId()
-                ).ifPresent(balance -> {
-                    balance.setReservedQuantity(Math.max(0, balance.getReservedQuantity() - item.getQuantity()));
-                    balance.setUpdatedAt(now);
-                    stockBalanceRepository.save(balance);
-                });
+                ).orElseThrow(() -> new BusinessRuleException(
+                        "Rezerve stok bakiyesi bulunamadı: " + item.getProduct().getSku()));
+                if (balance.getReservedQuantity() < item.getQuantity()) {
+                    throw new BusinessRuleException("Rezerve stok miktarı sipariş miktarından düşük.");
+                }
+                balance.setReservedQuantity(balance.getReservedQuantity() - item.getQuantity());
+                balance.setUpdatedAt(now);
+                stockBalanceRepository.save(balance);
             }
         } else if (shipment.getStatus() == ShipmentStatus.IN_TRANSIT) {
             validateReturnTargetsActive(so);
@@ -155,7 +161,11 @@ public class ShipmentService {
                             nb.setReservedQuantity(0);
                             return nb;
                         });
-                balance.setQuantity(balance.getQuantity() + item.getQuantity());
+                long updatedQty = (long) balance.getQuantity() + item.getQuantity();
+                if (updatedQty > Integer.MAX_VALUE) {
+                    throw new BusinessRuleException("Stok miktarı maksimum sınırı aşıyor.");
+                }
+                balance.setQuantity((int) updatedQty);
                 balance.setUpdatedAt(now);
                 stockBalanceRepository.save(balance);
 

@@ -188,16 +188,18 @@ public class SalesOrderService {
 
         if (so.getStatus() == SalesOrderStatus.APPROVED) {
             for (SalesOrderItem item : so.getItems()) {
-                stockBalanceRepository.findByProductIdAndWarehouseIdAndZoneId(
+                StockBalance balance = stockBalanceRepository.findByProductIdAndWarehouseIdAndZoneId(
                         item.getProduct().getId(),
                         so.getWarehouse().getId(),
                         item.getZone().getId()
-                ).ifPresent(balance -> {
-                    int updatedReserved = Math.max(0, balance.getReservedQuantity() - item.getQuantity());
-                    balance.setReservedQuantity(updatedReserved);
-                    balance.setUpdatedAt(now);
-                    stockBalanceRepository.save(balance);
-                });
+                ).orElseThrow(() -> new BusinessRuleException(
+                        "Rezerve stok bakiyesi bulunamadı: " + item.getProduct().getSku()));
+                if (balance.getReservedQuantity() < item.getQuantity()) {
+                    throw new BusinessRuleException("Rezerve stok miktarı sipariş miktarından düşük.");
+                }
+                balance.setReservedQuantity(balance.getReservedQuantity() - item.getQuantity());
+                balance.setUpdatedAt(now);
+                stockBalanceRepository.save(balance);
             }
 
             shipmentRepository.findBySalesOrderId(so.getId()).ifPresent(shipment -> {

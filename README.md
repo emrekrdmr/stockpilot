@@ -42,8 +42,9 @@ Uygulama açıldığında örnek hesaplar (`DataInitializer` tarafından yüklen
 | `SPRING_DATASOURCE_USERNAME` | PostgreSQL kullanıcı adı |
 | `SPRING_DATASOURCE_PASSWORD` | PostgreSQL parolası (gizli) |
 | `STOCKPILOT_ADMIN_PASSWORD` | İlk kurulumda oluşturulacak `admin` parolası (gizli) |
+| `GIT_COMMIT_SHA` | Canlı `/actuator/info` üzerinden sürüm doğrulaması için commit SHA (`Render` otomatik `RENDER_GIT_COMMIT` veya CI `--build-arg` ile sağlanabilir) |
 
-- Ek ortam değişkeni verilmeden yerel çalıştırmada varsayılan dosya tabanlı H2 (`./data/stockpilotdb`) kullanılır; `prod` profilinde H2 Console (`spring.h2.console.enabled=false`) ve demo `manager`/`staff` hesapları kapalıdır.
+- Ek ortam değişkeni verilmeden yerel çalıştırmada varsayılan dosya tabanlı H2 (`./data/stockpilotdb`) kullanılır; `prod` profilinde H2 Console (`spring.h2.console.enabled=false`), demo `manager`/`staff` hesapları ve giriş ekranındaki demo bilgi kutusu (`app.show-demo-credentials=false`) kapalıdır.
 
 ### Docker ile Çalıştırma
 
@@ -55,16 +56,16 @@ docker run -p 8080:8080 stockpilot:latest
 
 ---
 
-## 4 Katmanlı Test Stratejisi (Toplam 94 Test)
+## 4 Katmanlı Test Stratejisi (Toplam 99 Test)
 
-> **Dağılım Notu:** 57 Birim + 26 Entegrasyon + 10 Selenium E2E = **93 Surefire raporu** + ayrı CI job'unda çalışan **1 dinamik `AiTestAgentTest`** = **Toplam 94 Test**.
+> **Dağılım Notu:** 61 Birim + 27 Entegrasyon + 10 Selenium E2E = **98 Surefire test sonucu** + ayrı CI job'unda çalışan **1 dinamik `AiTestAgentTest`** = **Toplam 99 Test**.
 
-| Katman | Sınıflar | Sayı | Çalıştırma Komutu |
+| Katman | Sınıflar | Sayı | Çalıştırma Komutu (Linux / Windows) |
 | :--- | :--- | :---: | :--- |
-| **1. Unit Tests** | `StockServiceUnitTest`, `PurchaseOrderServiceUnitTest`, `SalesOrderServiceUnitTest`, `ShipmentServiceUnitTest`, `UserAndMasterDataUnitTest` | 57 | `mvn test -Dtest="*UnitTest"` |
-| **2. Integration Tests** | `DataInitializationAndH2IntegrationTest`, `RoleAuthorizationIntegrationTest`, `EndToEndBusinessFlowIntegrationTest` | 26 | `mvn test -Dtest="*IntegrationTest"` |
-| **3. Selenium E2E Tests** | `StockPilotFullE2ETest` (Headless Chrome, 18 ekran) | 10 | `mvn test -Dtest="*E2ETest"` |
-| **4. AI Agent Tests** | `AiTestAgentTest` (Java `HttpClient` + Gemini API) | 1 | `mvn test -Dtest=AiTestAgentTest` |
+| **1. Unit Tests** | `StockServiceUnitTest`, `PurchaseOrderServiceUnitTest`, `SalesOrderServiceUnitTest`, `ShipmentServiceUnitTest`, `UserAndMasterDataUnitTest` | 61 | `mvn test -Dtest="*UnitTest"` / `.\mvnw.cmd test -Dtest="*UnitTest"` |
+| **2. Integration Tests** | `DataInitializationAndH2IntegrationTest`, `RoleAuthorizationIntegrationTest`, `EndToEndBusinessFlowIntegrationTest` | 27 | `mvn test -Dtest="*IntegrationTest"` / `.\mvnw.cmd test -Dtest="*IntegrationTest"` |
+| **3. Selenium E2E Tests** | `StockPilotFullE2ETest` (Headless Chrome, 18 ekran) | 10 | `mvn test -Dtest="*E2ETest"` / `.\mvnw.cmd test -Dtest="*E2ETest"` |
+| **4. AI Agent Tests** | `AiTestAgentTest` (Java `HttpClient` + Gemini API) | 1 | `mvn test -Dtest=AiTestAgentTest` / `.\mvnw.cmd test -Dtest=AiTestAgentTest` |
 
 > **Not:** Testler `src/test/resources/application.properties` üzerinden izole bellek içi H2 (`jdbc:h2:mem:stockpilottest`) kullanır ve yerel `./data/stockpilotdb` veritabanını etkilemez.
 
@@ -86,4 +87,5 @@ flowchart LR
 Gerekli GitHub Repository Secrets:
 - `GEMINI_API_KEY`: `AiTestAgentTest` için Google Gemini API anahtarı (eksik veya `CRITICAL_FAILURE` durumunda pipeline durur).
 - `RENDER_DEPLOY_HOOK`: Render.com dağıtım tetikleyici URL'si.
-- `APP_URL`: Canlı Render uygulamasının kök URL'si (`/login` ve `/actuator/health` üzerinden 20 denemeli `curl` sağlık kontrolü için).
+- `APP_URL`: Canlı Render uygulamasının kök URL'si (`/login`, `/actuator/health` ve `/actuator/info` commit SHA kontrolü için).
+- `RENDER_API_KEY` *(opsiyonel)*: Tanımlıysa Render deploy'un `live` durumuna geçişi API üzerinden beklenir.

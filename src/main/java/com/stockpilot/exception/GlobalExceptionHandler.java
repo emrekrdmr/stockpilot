@@ -7,9 +7,12 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.net.URI;
@@ -51,6 +54,19 @@ public class GlobalExceptionHandler {
     public String handleAccessDenied(AccessDeniedException ex, Model model) {
         model.addAttribute("errorTitle", "Yetkisiz İşlem (403)");
         model.addAttribute("errorMessage", "Bu işlemi gerçekleştirmek için yeterli yetkiniz bulunmamaktadır.");
+        return "error";
+    }
+
+    @ExceptionHandler({
+            BindException.class,
+            MethodArgumentTypeMismatchException.class,
+            MissingServletRequestParameterException.class
+    })
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public String handleBadRequest(Exception ex, Model model) {
+        log.warn("Geçersiz istemci isteği (400): {}", ex.getMessage());
+        model.addAttribute("errorTitle", "Geçersiz İstek (400)");
+        model.addAttribute("errorMessage", "Gönderilen istek parametreleri geçersiz veya eksik.");
         return "error";
     }
 

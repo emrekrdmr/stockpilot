@@ -131,6 +131,28 @@ public class PurchaseOrderService {
         User actor = getActor(actorUsername);
         LocalDateTime now = LocalDateTime.now();
 
+        java.util.Map<String, Long> totalReceivedByKey = new java.util.LinkedHashMap<>();
+        java.util.Map<String, PurchaseOrderItem> sampleItemByKey = new java.util.LinkedHashMap<>();
+        for (PurchaseOrderItem item : po.getItems()) {
+            String key = item.getProduct().getId() + ":" + po.getWarehouse().getId() + ":" + item.getZone().getId();
+            totalReceivedByKey.merge(key, (long) item.getOrderedQty(), Long::sum);
+            sampleItemByKey.putIfAbsent(key, item);
+        }
+        for (var entry : totalReceivedByKey.entrySet()) {
+            PurchaseOrderItem sample = sampleItemByKey.get(entry.getKey());
+            long totalReceivedQty = entry.getValue();
+            long currentQty = stockBalanceRepository
+                    .findByProductIdAndWarehouseIdAndZoneId(
+                            sample.getProduct().getId(),
+                            po.getWarehouse().getId(),
+                            sample.getZone().getId())
+                    .map(b -> b.getQuantity() != null ? (long) b.getQuantity() : 0L)
+                    .orElse(0L);
+            if (currentQty + totalReceivedQty > Integer.MAX_VALUE) {
+                throw new BusinessRuleException("Stok miktarı maksimum sınırı aşıyor.");
+            }
+        }
+
         for (PurchaseOrderItem item : po.getItems()) {
             item.setReceivedQty(item.getOrderedQty());
 
@@ -149,7 +171,11 @@ public class PurchaseOrderService {
                         return nb;
                     });
 
-            balance.setQuantity(balance.getQuantity() + item.getOrderedQty());
+            long updatedQty = (long) balance.getQuantity() + item.getOrderedQty();
+            if (updatedQty > Integer.MAX_VALUE) {
+                throw new BusinessRuleException("Stok miktarı maksimum sınırı aşıyor.");
+            }
+            balance.setQuantity((int) updatedQty);
             balance.setUpdatedAt(now);
             stockBalanceRepository.save(balance);
 

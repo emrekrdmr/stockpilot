@@ -207,4 +207,16 @@ class RoleAuthorizationIntegrationTest {
                         .param("quantity", "5"))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
+    void invalidPathVariableOrMissingParamReturns400BadRequest() throws Exception {
+        mockMvc.perform(get("/products/form/invalid-id"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/stocks/movement")
+                        .with(csrf())
+                        .param("productId", "1"))
+                .andExpect(status().isBadRequest());
+    }
 }

@@ -31,7 +31,7 @@
                 </thead>
                 <tbody>
                 <tr th:each="b : ${balances}"
-                    th:classappend="${b.availableQuantity <= b.product.minStockLevel} ? 'table-danger' : ''">
+                    th:classappend="${lowStockProductIds != null and lowStockProductIds.contains(b.product.id)} ? 'table-danger' : ''">
                     <td class="fw-semibold" th:text="${b.product.sku}"></td>
                     <td th:text="${b.product.name}"></td>
                     <td th:text="${b.warehouse.code + ' - ' + b.warehouse.name}"></td>

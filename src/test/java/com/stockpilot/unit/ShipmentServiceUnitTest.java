@@ -188,4 +188,41 @@ class ShipmentServiceUnitTest {
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("DELIVERED");
     }
+
+    @Test
+    void shipOrder_throwsWhenReservedQuantityIsLessThanOrderQuantity() {
+        StockBalance balance = new StockBalance();
+        balance.setQuantity(20);
+        balance.setReservedQuantity(3); // item quantity is 8
+
+        when(shipmentRepository.findById(7L)).thenReturn(Optional.of(shipment));
+        when(userRepository.findByUsername("staff")).thenReturn(Optional.of(actor));
+        when(stockBalanceRepository.findByProductIdAndWarehouseIdAndZoneId(100L, 1L, 10L)).thenReturn(Optional.of(balance));
+
+        assertThatThrownBy(() -> shipmentService.shipOrder(7L, "Yurtiçi", "YK-ERR", "staff"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Rezerve stok miktarı");
+
+        verify(stockBalanceRepository, never()).save(any());
+    }
+
+    @Test
+    void cancelShipment_inTransit_throwsWhenReturnOverflowsIntegerMax() {
+        shipment.setStatus(ShipmentStatus.IN_TRANSIT);
+        salesOrder.setStatus(SalesOrderStatus.SHIPPED);
+
+        StockBalance balance = new StockBalance();
+        balance.setQuantity(Integer.MAX_VALUE - 2);
+        balance.setReservedQuantity(0);
+
+        when(shipmentRepository.findById(7L)).thenReturn(Optional.of(shipment));
+        when(userRepository.findByUsername("staff")).thenReturn(Optional.of(actor));
+        when(stockBalanceRepository.findByProductIdAndWarehouseIdAndZoneId(100L, 1L, 10L)).thenReturn(Optional.of(balance));
+
+        assertThatThrownBy(() -> shipmentService.cancelShipment(7L, "staff"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("maksimum sınırı aşıyor");
+
+        verify(stockBalanceRepository, never()).save(any());
+    }
 }

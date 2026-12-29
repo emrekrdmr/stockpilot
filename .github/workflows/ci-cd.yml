@@ -158,7 +158,7 @@ jobs:
           path: target/stockpilot-*.jar
 
       - name: Build Production Docker Image
-        run: docker build -t stockpilot:latest .
+        run: docker build --build-arg GIT_COMMIT_SHA=${{ github.sha }} -t stockpilot:latest .
 
       - name: Verify Docker Container Deployment (PostgreSQL + prod profile)
         run: |
@@ -186,13 +186,15 @@ jobs:
             -e SPRING_DATASOURCE_USERNAME=stockpilot \
             -e SPRING_DATASOURCE_PASSWORD=stockpilot_ci_pass \
             -e STOCKPILOT_ADMIN_PASSWORD=CiProdAdmin2026! \
+            -e GIT_COMMIT_SHA=${{ github.sha }} \
             stockpilot:latest
 
           for i in $(seq 1 30); do
             LOGIN_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/login || true)
             HEALTH_BODY=$(curl -s http://localhost:8080/actuator/health || true)
-            if [ "$LOGIN_STATUS" = "200" ] && echo "$HEALTH_BODY" | grep -q '"status":"UP"'; then
-              echo "Deployment verified: HTTP 200 /login and PostgreSQL Actuator Health UP"
+            INFO_BODY=$(curl -s http://localhost:8080/actuator/info || true)
+            if [ "$LOGIN_STATUS" = "200" ] && echo "$HEALTH_BODY" | grep -q '"status":"UP"' && echo "$INFO_BODY" | grep -q "${{ github.sha }}"; then
+              echo "Deployment verified: HTTP 200 /login, PostgreSQL Health UP, and Commit SHA ${{ github.sha }}"
               exit 0
             fi
             echo "Waiting for application startup (attempt $i/30, login=$LOGIN_STATUS, health=$HEALTH_BODY)..."
@@ -209,30 +211,58 @@ jobs:
             echo "Error: RENDER_DEPLOY_HOOK secret is not configured."
             exit 1
           fi
-          curl -fsS -X POST "$RENDER_DEPLOY_HOOK"
-          echo "Render deployment hook triggered successfully."
+          DEPLOY_RESPONSE=$(curl -fsS -X POST "$RENDER_DEPLOY_HOOK")
+          echo "Render deployment hook response: $DEPLOY_RESPONSE"
+          DEPLOY_ID=$(echo "$DEPLOY_RESPONSE" | python3 -c "import sys, json; data = json.load(sys.stdin); print(data.get('deploy', {}).get('id', ''))" 2>/dev/null || true)
+          echo "RENDER_DEPLOY_ID=$DEPLOY_ID" >> "$GITHUB_ENV"
 
-      - name: Verify Live Render Deployment Health Check
+      - name: Verify Live Render Deployment Health & Commit SHA
         env:
           APP_URL: ${{ secrets.APP_URL }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
         run: |
           if [ -z "$APP_URL" ]; then
             echo "Error: APP_URL secret is not configured."
             exit 1
           fi
+
+          if [ -n "$RENDER_API_KEY" ] && [ -n "$RENDER_DEPLOY_ID" ]; then
+            echo "Polling Render deploy $RENDER_DEPLOY_ID until status is live..."
+            for i in $(seq 1 30); do
+              STATUS=$(curl -fsS -H "Authorization: Bearer $RENDER_API_KEY" "https://api.render.com/v1/deploys/$RENDER_DEPLOY_ID" \
+                | python3 -c "import sys, json; print(json.load(sys.stdin).get('status', ''))" 2>/dev/null || true)
+              echo "Render deploy status (attempt $i/30): $STATUS"
+              if [ "$STATUS" = "live" ]; then
+                break
+              fi
+              if [ "$STATUS" = "build_failed" ] || [ "$STATUS" = "canceled" ] || [ "$STATUS" = "update_failed" ] || [ "$STATUS" = "pre_deploy_failed" ] || [ "$STATUS" = "deactivated" ]; then
+                echo "Render deploy failed with status: $STATUS"
+                exit 1
+              fi
+              if [ "$i" = "30" ]; then
+                echo "Render deploy did not reach live status in time."
+                exit 1
+              fi
+              sleep 15
+            done
+          else
+            echo "RENDER_API_KEY or deploy.id not set; waiting 15s before HTTP health & SHA check..."
+            sleep 15
+          fi
+
           LOGIN_URL="${APP_URL%/}/login"
           HEALTH_URL="${APP_URL%/}/actuator/health"
-          echo "Waiting 15s for Render deployment to start..."
-          sleep 15
+          INFO_URL="${APP_URL%/}/actuator/info"
           for i in $(seq 1 20); do
             LOGIN_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$LOGIN_URL" || true)
             HEALTH_BODY=$(curl -s "$HEALTH_URL" || true)
-            if [ "$LOGIN_STATUS" = "200" ] && echo "$HEALTH_BODY" | grep -q '"status":"UP"'; then
-              echo "Live Health Check PASSED: HTTP 200 on $LOGIN_URL and DB Health UP on $HEALTH_URL"
+            INFO_BODY=$(curl -s "$INFO_URL" || true)
+            if [ "$LOGIN_STATUS" = "200" ] && echo "$HEALTH_BODY" | grep -q '"status":"UP"' && echo "$INFO_BODY" | grep -q "${{ github.sha }}"; then
+              echo "Live Health Check PASSED: HTTP 200 on $LOGIN_URL, DB Health UP, and Commit SHA ${{ github.sha }}"
               exit 0
             fi
-            echo "Waiting for live app (attempt $i/20, login=$LOGIN_STATUS, health=$HEALTH_BODY)..."
+            echo "Waiting for live app (attempt $i/20, login=$LOGIN_STATUS, health=$HEALTH_BODY, info=$INFO_BODY)..."
             sleep 15
           done
-          echo "Live Health Check FAILED: $LOGIN_URL or $HEALTH_URL did not report healthy within timeout."
+          echo "Live Health Check FAILED: $LOGIN_URL, $HEALTH_URL, or commit SHA check did not pass within timeout."
           exit 1
