@@ -346,4 +346,24 @@ class StockServiceUnitTest {
         assertThat(summaries.get(0).capacityDefined()).isFalse();
         assertThat(summaries.get(0).unitBreakdown()).isEqualTo("25 BİRİM");
     }
+
+    @Test
+    void recordManualMovement_throwsOnIntegerMinValueAndOverflow() {
+        assertThatThrownBy(() -> stockService.recordManualMovement(
+                1L, 1L, 10L, MovementType.ADJUSTMENT, Integer.MIN_VALUE, "Taşma", "manager"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Geçersiz stok miktarı");
+
+        mockCommonLookups(wh1, zone1);
+        StockBalance balance = new StockBalance();
+        balance.setQuantity(Integer.MAX_VALUE - 5);
+        balance.setReservedQuantity(0);
+        when(stockBalanceRepository.findByProductIdAndWarehouseIdAndZoneId(1L, 1L, 10L))
+                .thenReturn(Optional.of(balance));
+
+        assertThatThrownBy(() -> stockService.recordManualMovement(
+                1L, 1L, 10L, MovementType.IN, 10, "Üst sınır taşması", "manager"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("sınırları aşıyor");
+    }
 }

@@ -160,19 +160,13 @@ class AiTestAgentTest {
         ));
 
         String envModel = System.getenv("GEMINI_MODEL");
-        String model = (envModel != null && !envModel.isBlank()) ? envModel.trim() : DEFAULT_GEMINI_MODEL;
-        String endpoint = GEMINI_ENDPOINT_TEMPLATE.formatted(model);
+        String primaryModel = (envModel != null && !envModel.isBlank()) ? envModel.trim() : DEFAULT_GEMINI_MODEL;
+        LinkedHashSet<String> modelCandidates = new LinkedHashSet<>(List.of(
+                primaryModel, "gemini-2.5-flash", "gemini-2.5-flash-lite"
+        ));
 
         HttpClient client = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(15))
-                .build();
-
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(endpoint))
-                .timeout(Duration.ofSeconds(60))
-                .header("Content-Type", "application/json")
-                .header("x-goog-api-key", apiKey.trim())
-                .POST(HttpRequest.BodyPublishers.ofString(requestBody))
                 .build();
 
         String lastRawText = "";
@@ -181,7 +175,8 @@ class AiTestAgentTest {
         int maxParseAttempts = 3; // 1 ilk deneme + en fazla 2 yeniden deneme
 
         for (int parseAttempt = 1; parseAttempt <= maxParseAttempts; parseAttempt++) {
-            HttpResponse<String> response = sendWithTransientRetry(client, request);
+            HttpResponse<String> response = sendWithModelFallback(
+                    client, modelCandidates, apiKey.trim(), requestBody);
             if (response.statusCode() != 200) {
                 fail("Gemini API HTTP " + response.statusCode() + " hatası döndü: " + previewRaw(response.body(), 500));
             }
@@ -364,6 +359,27 @@ class AiTestAgentTest {
 
     private boolean matchesExactExpected(String aiExpected, String requiredConstant) {
         return aiExpected != null && requiredConstant.equalsIgnoreCase(aiExpected.trim());
+    }
+
+    private HttpResponse<String> sendWithModelFallback(
+            HttpClient client, Set<String> modelCandidates, String apiKey, String requestBody)
+            throws IOException, InterruptedException {
+        HttpResponse<String> lastResponse = null;
+        for (String model : modelCandidates) {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(GEMINI_ENDPOINT_TEMPLATE.formatted(model)))
+                    .timeout(Duration.ofSeconds(60))
+                    .header("Content-Type", "application/json")
+                    .header("x-goog-api-key", apiKey)
+                    .POST(HttpRequest.BodyPublishers.ofString(requestBody))
+                    .build();
+            lastResponse = sendWithTransientRetry(client, request);
+            if (lastResponse.statusCode() != 503 && lastResponse.statusCode() != 429) {
+                return lastResponse;
+            }
+            Thread.sleep(2000);
+        }
+        return lastResponse;
     }
 
     private HttpResponse<String> sendWithTransientRetry(HttpClient client, HttpRequest request)

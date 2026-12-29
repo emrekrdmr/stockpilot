@@ -319,4 +319,34 @@ class SalesOrderServiceUnitTest {
 
         verify(salesOrderRepository, never()).save(any());
     }
+
+    @Test
+    void approveSalesOrder_throwsWhenAggregatedQuantityOverflowsIntegerMax() {
+        SalesOrder so = new SalesOrder();
+        so.setId(99L);
+        so.setSoNumber("SO-OVF");
+        so.setWarehouse(warehouse);
+        so.setStatus(SalesOrderStatus.DRAFT);
+
+        SalesOrderItem item1 = new SalesOrderItem();
+        item1.setProduct(product1);
+        item1.setZone(zone);
+        item1.setQuantity(Integer.MAX_VALUE);
+
+        SalesOrderItem item2 = new SalesOrderItem();
+        item2.setProduct(product1);
+        item2.setZone(zone);
+        item2.setQuantity(5);
+
+        so.getItems().addAll(List.of(item1, item2));
+
+        when(salesOrderRepository.findById(99L)).thenReturn(Optional.of(so));
+        when(userRepository.findByUsername("manager")).thenReturn(Optional.of(actor));
+
+        assertThatThrownBy(() -> salesOrderService.approveSalesOrder(99L, "manager"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("maksimum sınırı aşıyor");
+
+        verify(stockBalanceRepository, never()).save(any());
+    }
 }

@@ -115,17 +115,20 @@ public class SalesOrderService {
         LocalDateTime now = LocalDateTime.now();
 
         // Aggregate requested quantities per (product, warehouse, zone) before mutating any reservation
-        java.util.Map<String, Integer> requestedByKey = new java.util.LinkedHashMap<>();
+        java.util.Map<String, Long> requestedByKey = new java.util.LinkedHashMap<>();
         java.util.Map<String, SalesOrderItem> sampleItemByKey = new java.util.LinkedHashMap<>();
         for (SalesOrderItem item : so.getItems()) {
             String key = item.getProduct().getId() + ":" + so.getWarehouse().getId() + ":" + item.getZone().getId();
-            requestedByKey.merge(key, item.getQuantity(), Integer::sum);
+            requestedByKey.merge(key, (long) item.getQuantity(), Long::sum);
             sampleItemByKey.putIfAbsent(key, item);
         }
 
         for (var entry : requestedByKey.entrySet()) {
             SalesOrderItem sample = sampleItemByKey.get(entry.getKey());
-            int totalRequested = entry.getValue();
+            long totalRequested = entry.getValue();
+            if (totalRequested > Integer.MAX_VALUE) {
+                throw new BusinessRuleException("Toplam sipariş miktarı maksimum sınırı aşıyor.");
+            }
             StockBalance balance = stockBalanceRepository
                     .findByProductIdAndWarehouseIdAndZoneId(
                             sample.getProduct().getId(),

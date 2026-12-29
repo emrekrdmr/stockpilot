@@ -89,6 +89,9 @@ public class StockService {
         if (movementType == MovementType.ADJUSTMENT && quantity == 0) {
             throw new BusinessRuleException("Düzeltme (ADJUSTMENT) miktarı sıfır olamaz.");
         }
+        if (quantity == Integer.MIN_VALUE) {
+            throw new BusinessRuleException("Geçersiz stok miktarı.");
+        }
         if (movementType != MovementType.ADJUSTMENT && quantity <= 0) {
             throw new BusinessRuleException("Miktar sıfırdan büyük olmalıdır.");
         }
@@ -110,7 +113,7 @@ public class StockService {
             }
             delta = -quantity;
         } else if (movementType == MovementType.ADJUSTMENT) {
-            if (quantity < 0 && balance.getAvailableQuantity() < Math.abs(quantity)) {
+            if (quantity < 0 && balance.getAvailableQuantity() < Math.abs((long) quantity)) {
                 throw new BusinessRuleException("Stok azaltma işlemi için yetersiz kullanılabilir stok. Mevcut: "
                         + balance.getAvailableQuantity());
             }
@@ -119,7 +122,11 @@ public class StockService {
             delta = quantity;
         }
 
-        balance.setQuantity(balance.getQuantity() + delta);
+        long updatedQuantity = (long) balance.getQuantity() + delta;
+        if (updatedQuantity > Integer.MAX_VALUE || updatedQuantity < 0) {
+            throw new BusinessRuleException("Stok miktarı geçerli sınırları aşıyor.");
+        }
+        balance.setQuantity((int) updatedQuantity);
         balance.setUpdatedAt(LocalDateTime.now());
         stockBalanceRepository.save(balance);
 
@@ -176,7 +183,11 @@ public class StockService {
         StockBalance targetBalance = stockBalanceRepository
                 .findByProductIdAndWarehouseIdAndZoneId(productId, targetWarehouseId, targetZoneId)
                 .orElseGet(() -> createEmptyBalance(product, targetWh, targetZone));
-        targetBalance.setQuantity(targetBalance.getQuantity() + quantity);
+        long targetUpdated = (long) targetBalance.getQuantity() + quantity;
+        if (targetUpdated > Integer.MAX_VALUE) {
+            throw new BusinessRuleException("Hedef stok miktarı maksimum sınırı aşıyor.");
+        }
+        targetBalance.setQuantity((int) targetUpdated);
         targetBalance.setUpdatedAt(LocalDateTime.now());
         stockBalanceRepository.save(targetBalance);
 
