@@ -375,4 +375,21 @@ class UserAndMasterDataUnitTest {
 
         verify(productRepository, never()).save(any());
     }
+
+    @Test
+    void saveUnit_throwsWhenUnitIsUsedByProducts() {
+        UnitOfMeasure existing = new UnitOfMeasure();
+        existing.setId(3L);
+        existing.setCode("ADET");
+        existing.setName("Adet");
+
+        when(unitOfMeasureRepository.findById(3L)).thenReturn(Optional.of(existing));
+        when(productRepository.existsByUnitId(3L)).thenReturn(true);
+
+        assertThatThrownBy(() -> masterDataService.saveUnit(3L, "KG", "Kilogram", "admin"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("kullanıldığı için değiştirilemez");
+
+        verify(unitOfMeasureRepository, never()).save(any());
+    }
 }

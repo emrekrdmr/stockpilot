@@ -181,11 +181,21 @@ public class MasterDataService {
     public UnitOfMeasure saveUnit(Long id, String code, String name, String actorUsername) {
         requireNonBlank(code, "Birim kodu");
         requireNonBlank(name, "Birim adı");
-        UnitOfMeasure unit = (id != null)
-                ? unitOfMeasureRepository.findById(id).orElseThrow(() -> new BusinessRuleException("Ölçü birimi bulunamadı: " + id))
-                : new UnitOfMeasure();
-        unit.setCode(code.trim());
-        unit.setName(name.trim());
+        String trimmedCode = code.trim();
+        String trimmedName = name.trim();
+        UnitOfMeasure unit;
+        if (id != null) {
+            unit = unitOfMeasureRepository.findById(id)
+                    .orElseThrow(() -> new BusinessRuleException("Ölçü birimi bulunamadı: " + id));
+            boolean changed = !trimmedCode.equals(unit.getCode()) || !trimmedName.equals(unit.getName());
+            if (changed && productRepository.existsByUnitId(id)) {
+                throw new BusinessRuleException("Bu ölçü birimi aktif veya geçmiş ürün kayıtlarında kullanıldığı için değiştirilemez.");
+            }
+        } else {
+            unit = new UnitOfMeasure();
+        }
+        unit.setCode(trimmedCode);
+        unit.setName(trimmedName);
         UnitOfMeasure saved = unitOfMeasureRepository.save(unit);
         auditLogService.log(actorUsername, id != null ? "UPDATE_UNIT" : "CREATE_UNIT",
                 "UnitOfMeasure", saved.getId(), "Birim kaydedildi: " + saved.getCode());
