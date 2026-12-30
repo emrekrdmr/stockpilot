@@ -33,16 +33,16 @@ Uygulama açıldığında örnek hesaplar (`DataInitializer` tarafından yüklen
 - **H2 Veritabanı Konsolu (yalnızca `ADMIN`, `prod` profilinde kapalı):** `http://localhost:8080/h2-console`
 
 ### Canlı Ortam (Render Dashboard -> Environment & PostgreSQL)
-Üretimde (`SPRING_PROFILES_ACTIVE=prod`) Render Dashboard -> **Environment** altında aşağıdaki 5 değişken tanımlanmalıdır (eksikse uygulama fail-fast olarak açılmaz; gerçek parolalar gizli tutulur):
+Üretimde (`SPRING_PROFILES_ACTIVE=prod`) Render Dashboard -> **Environment** altında **5 zorunlu** değişken ve **1 opsiyonel** sürüm değişkeni tanımlanır (zorunlu değişkenler eksikse uygulama fail-fast olarak açılmaz; gerçek parolalar gizli tutulur):
 
-| Değişken | Açıklama / Örnek Değer |
-| :--- | :--- |
-| `SPRING_PROFILES_ACTIVE` | `prod` |
-| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://<host>:<port>/<db_name>` |
-| `SPRING_DATASOURCE_USERNAME` | PostgreSQL kullanıcı adı |
-| `SPRING_DATASOURCE_PASSWORD` | PostgreSQL parolası (gizli) |
-| `STOCKPILOT_ADMIN_PASSWORD` | İlk kurulumda oluşturulacak `admin` parolası (gizli) |
-| `GIT_COMMIT_SHA` | Canlı `/actuator/info` üzerinden sürüm doğrulaması için commit SHA (`Render` otomatik `RENDER_GIT_COMMIT` veya CI `--build-arg` ile sağlanabilir) |
+| Değişken | Zorunluluk | Açıklama / Örnek Değer |
+| :--- | :---: | :--- |
+| `SPRING_PROFILES_ACTIVE` | Zorunlu | `prod` |
+| `SPRING_DATASOURCE_URL` | Zorunlu | `jdbc:postgresql://<host>:<port>/<db_name>` |
+| `SPRING_DATASOURCE_USERNAME` | Zorunlu | PostgreSQL kullanıcı adı |
+| `SPRING_DATASOURCE_PASSWORD` | Zorunlu | PostgreSQL parolası (gizli) |
+| `STOCKPILOT_ADMIN_PASSWORD` | Zorunlu | İlk kurulumda oluşturulacak `admin` parolası (gizli) |
+| `GIT_COMMIT_SHA` | Opsiyonel | Canlı `/actuator/info` üzerinden sürüm doğrulaması için commit SHA (Render üzerinde `RENDER_GIT_COMMIT` otomatik sağlanır) |
 
 - Ek ortam değişkeni verilmeden yerel çalıştırmada varsayılan dosya tabanlı H2 (`./data/stockpilotdb`) kullanılır; `prod` profilinde H2 Console (`spring.h2.console.enabled=false`), demo `manager`/`staff` hesapları ve giriş ekranındaki demo bilgi kutusu (`app.show-demo-credentials=false`) kapalıdır.
 
@@ -56,14 +56,14 @@ docker run -p 8080:8080 stockpilot:latest
 
 ---
 
-## 4 Katmanlı Test Stratejisi (Toplam 99 Test)
+## 4 Katmanlı Test Stratejisi (Toplam 104 Test)
 
-> **Dağılım Notu:** 61 Birim + 27 Entegrasyon + 10 Selenium E2E = **98 Surefire test sonucu** + ayrı CI job'unda çalışan **1 dinamik `AiTestAgentTest`** = **Toplam 99 Test**.
+> **Dağılım Notu:** 64 Birim + 29 Entegrasyon + 10 Selenium E2E = **103 Surefire test sonucu** + ayrı CI job'unda çalışan **1 dinamik `AiTestAgentTest`** = **Toplam 104 Test**.
 
 | Katman | Sınıflar | Sayı | Çalıştırma Komutu (Linux / Windows) |
 | :--- | :--- | :---: | :--- |
-| **1. Unit Tests** | `StockServiceUnitTest`, `PurchaseOrderServiceUnitTest`, `SalesOrderServiceUnitTest`, `ShipmentServiceUnitTest`, `UserAndMasterDataUnitTest` | 61 | `mvn test -Dtest="*UnitTest"` / `.\mvnw.cmd test -Dtest="*UnitTest"` |
-| **2. Integration Tests** | `DataInitializationAndH2IntegrationTest`, `RoleAuthorizationIntegrationTest`, `EndToEndBusinessFlowIntegrationTest` | 27 | `mvn test -Dtest="*IntegrationTest"` / `.\mvnw.cmd test -Dtest="*IntegrationTest"` |
+| **1. Unit Tests** | `StockServiceUnitTest`, `PurchaseOrderServiceUnitTest`, `SalesOrderServiceUnitTest`, `ShipmentServiceUnitTest`, `UserAndMasterDataUnitTest` | 64 | `mvn test -Dtest="*UnitTest"` / `.\mvnw.cmd test -Dtest="*UnitTest"` |
+| **2. Integration Tests** | `DataInitializationAndH2IntegrationTest`, `RoleAuthorizationIntegrationTest`, `EndToEndBusinessFlowIntegrationTest` | 29 | `mvn test -Dtest="*IntegrationTest"` / `.\mvnw.cmd test -Dtest="*IntegrationTest"` |
 | **3. Selenium E2E Tests** | `StockPilotFullE2ETest` (Headless Chrome, 18 ekran) | 10 | `mvn test -Dtest="*E2ETest"` / `.\mvnw.cmd test -Dtest="*E2ETest"` |
 | **4. AI Agent Tests** | `AiTestAgentTest` (Java `HttpClient` + Gemini API) | 1 | `mvn test -Dtest=AiTestAgentTest` / `.\mvnw.cmd test -Dtest=AiTestAgentTest` |
 

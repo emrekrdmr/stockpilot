@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -82,10 +83,11 @@ public class PurchaseOrderService {
                 throw new BusinessRuleException("Geçersiz veya seçilen depoya ait olmayan raf/bölge.");
             }
 
-            BigDecimal unitPrice = req.unitPrice() != null ? req.unitPrice() : product.getUnitCost();
-            if (unitPrice == null || unitPrice.compareTo(BigDecimal.ZERO) < 0) {
+            BigDecimal rawPrice = req.unitPrice() != null ? req.unitPrice() : product.getUnitCost();
+            if (rawPrice == null || rawPrice.compareTo(BigDecimal.ZERO) < 0) {
                 throw new BusinessRuleException("Birim fiyat negatif olamaz.");
             }
+            BigDecimal unitPrice = rawPrice.setScale(2, RoundingMode.HALF_UP);
             PurchaseOrderItem item = new PurchaseOrderItem();
             item.setPurchaseOrder(po);
             item.setProduct(product);
@@ -95,10 +97,10 @@ public class PurchaseOrderService {
             item.setUnitPrice(unitPrice);
             po.getItems().add(item);
 
-            total = total.add(unitPrice.multiply(BigDecimal.valueOf(req.quantity())));
+            total = total.add(unitPrice.multiply(BigDecimal.valueOf(req.quantity()))).setScale(2, RoundingMode.HALF_UP);
         }
 
-        po.setTotalAmount(total);
+        po.setTotalAmount(total.setScale(2, RoundingMode.HALF_UP));
         PurchaseOrder saved = purchaseOrderRepository.save(po);
         auditLogService.log(actor.getUsername(), "CREATE_PO", "PurchaseOrder", saved.getId(),
                 "Satın alma siparişi oluşturuldu: " + saved.getPoNumber() + " (Tutar: " + saved.getTotalAmount() + ")");

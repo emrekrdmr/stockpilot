@@ -11,7 +11,7 @@ import java.util.Optional;
 public interface StockBalanceRepository extends JpaRepository<StockBalance, Long> {
 
     @Override
-    @EntityGraph(attributePaths = {"product", "warehouse", "zone"})
+    @EntityGraph(attributePaths = {"product", "product.unit", "warehouse", "zone"})
     List<StockBalance> findAll();
 
     Optional<StockBalance> findByProductIdAndWarehouseIdAndZoneId(Long productId, Long warehouseId, Long zoneId);

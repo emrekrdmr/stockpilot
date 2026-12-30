@@ -23,6 +23,9 @@
     <div th:if="${param.logout}" id="login-logout" class="alert alert-info py-2 small">
         Başarıyla çıkış yaptınız.
     </div>
+    <div th:if="${param.disabled}" id="login-disabled" class="alert alert-warning py-2 small">
+        Hesabınız pasife alınmış veya oturumunuz sonlandırılmıştır.
+    </div>
 
     <form th:action="@{/login}" method="post" id="login-form">
         <div class="mb-3">

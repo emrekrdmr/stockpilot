@@ -546,6 +546,7 @@ class StockPilotFullE2ETest {
         shipmentRow = wait.until(ExpectedConditions.visibilityOfElementLocated(
                 By.xpath("//table[@id='shipments-table']//tr[contains(., '" + soNumber + "')]")));
         assertThat(shipmentRow.getText()).contains("IN_TRANSIT");
+        safeClick(shipmentRow.findElement(By.name("physicallyReturned")));
         safeClick(shipmentRow.findElement(By.xpath(".//button[contains(text(),'İptal Et')]")));
         waitForSuccessAlert();
 

@@ -33,7 +33,7 @@
                     <td th:text="${m.warehouse.code}"></td>
                     <td th:text="${m.zone.zoneCode}"></td>
                     <td><span class="badge bg-secondary" th:text="${m.movementType}"></span></td>
-                    <td class="fw-bold" th:text="${m.quantity}"></td>
+                    <td class="fw-bold" th:text="${m.quantity + ' ' + m.product.unit.code}"></td>
                     <td class="small" th:text="${m.referenceType != null ? m.referenceType + ' #' + (m.referenceId != null ? m.referenceId : '') : '-'}"></td>
                     <td th:text="${m.note}"></td>
                     <td th:text="${m.createdBy.username}"></td>

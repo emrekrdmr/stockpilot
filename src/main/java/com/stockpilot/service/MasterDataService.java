@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 
 @Service
@@ -26,6 +27,7 @@ public class MasterDataService {
     private final SupplierRepository supplierRepository;
     private final CustomerRepository customerRepository;
     private final StockBalanceRepository stockBalanceRepository;
+    private final StockMovementRepository stockMovementRepository;
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final SalesOrderRepository salesOrderRepository;
     private final ShipmentRepository shipmentRepository;
@@ -207,6 +209,19 @@ public class MasterDataService {
                 .orElseThrow(() -> new BusinessRuleException("Ürün bulunamadı: " + id));
     }
 
+    @Transactional(readOnly = true)
+    public boolean isProductUnitLocked(Long productId) {
+        if (productId == null) {
+            return false;
+        }
+        return !stockBalanceRepository.findByProductId(productId).isEmpty()
+                || stockMovementRepository.existsByProductId(productId)
+                || purchaseOrderRepository.existsByItemsProductIdAndStatusIn(
+                        productId, List.of(PurchaseOrderStatus.DRAFT, PurchaseOrderStatus.APPROVED))
+                || salesOrderRepository.existsByItemsProductIdAndStatusIn(
+                        productId, List.of(SalesOrderStatus.DRAFT, SalesOrderStatus.APPROVED));
+    }
+
     @Transactional
     public Product saveProduct(Long id, String sku, String name, Long categoryId, Long unitId,
                                BigDecimal unitCost, BigDecimal salePrice, Integer minStockLevel, String actorUsername) {
@@ -221,13 +236,23 @@ public class MasterDataService {
         UnitOfMeasure unit = unitOfMeasureRepository.findById(unitId)
                 .orElseThrow(() -> new BusinessRuleException("Ölçü birimi bulunamadı: " + unitId));
 
-        BigDecimal resolvedUnitCost = unitCost != null ? unitCost : BigDecimal.ZERO;
-        BigDecimal resolvedSalePrice = salePrice != null ? salePrice : BigDecimal.ZERO;
+        BigDecimal resolvedUnitCost = (unitCost != null ? unitCost : BigDecimal.ZERO)
+                .setScale(2, RoundingMode.HALF_UP);
+        BigDecimal resolvedSalePrice = (salePrice != null ? salePrice : BigDecimal.ZERO)
+                .setScale(2, RoundingMode.HALF_UP);
         if (resolvedUnitCost.compareTo(BigDecimal.ZERO) < 0 || resolvedSalePrice.compareTo(BigDecimal.ZERO) < 0) {
             throw new BusinessRuleException("Ürün maliyeti ve satış fiyatı negatif olamaz.");
         }
 
-        Product product = (id != null) ? findProductById(id) : new Product();
+        Product product;
+        if (id != null) {
+            product = findProductById(id);
+            if (product.getUnit() != null && !product.getUnit().getId().equals(unitId) && isProductUnitLocked(id)) {
+                throw new BusinessRuleException("Stok bakiyesi veya hareket geçmişi bulunan ürünün ölçü birimi değiştirilemez.");
+            }
+        } else {
+            product = new Product();
+        }
         product.setSku(sku.trim());
         product.setName(name.trim());
         product.setCategory(category);

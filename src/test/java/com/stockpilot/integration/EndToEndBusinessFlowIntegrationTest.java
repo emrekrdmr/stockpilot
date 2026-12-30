@@ -159,7 +159,9 @@ class EndToEndBusinessFlowIntegrationTest {
         Shipment shipment = shipmentRepository.findBySalesOrderId(so.getId()).orElseThrow();
         shipmentService.shipOrder(shipment.getId(), "Aras", "AR-111", "manager");
 
-        mockMvc.perform(post("/shipments/" + shipment.getId() + "/cancel").with(csrf()))
+        mockMvc.perform(post("/shipments/" + shipment.getId() + "/cancel")
+                        .with(csrf())
+                        .param("physicallyReturned", "true"))
                 .andExpect(status().is3xxRedirection());
 
         StockBalance restored = stockBalanceRepository

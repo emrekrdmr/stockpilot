@@ -144,7 +144,7 @@ class ShipmentServiceUnitTest {
         when(stockBalanceRepository.findByProductIdAndWarehouseIdAndZoneId(100L, 1L, 10L)).thenReturn(Optional.of(balance));
         when(shipmentRepository.save(any())).thenAnswer(i -> i.getArgument(0));
 
-        Shipment result = shipmentService.cancelShipment(7L, "staff");
+        Shipment result = shipmentService.cancelShipment(7L, true, "staff");
 
         assertThat(result.getStatus()).isEqualTo(ShipmentStatus.CANCELLED);
         assertThat(salesOrder.getStatus()).isEqualTo(SalesOrderStatus.CANCELLED);
@@ -167,7 +167,7 @@ class ShipmentServiceUnitTest {
         when(stockBalanceRepository.findByProductIdAndWarehouseIdAndZoneId(100L, 1L, 10L)).thenReturn(Optional.of(balance));
         when(shipmentRepository.save(any())).thenAnswer(i -> i.getArgument(0));
 
-        Shipment result = shipmentService.cancelShipment(7L, "staff");
+        Shipment result = shipmentService.cancelShipment(7L, true, "staff");
 
         assertThat(result.getStatus()).isEqualTo(ShipmentStatus.CANCELLED);
         assertThat(salesOrder.getStatus()).isEqualTo(SalesOrderStatus.CANCELLED);
@@ -219,10 +219,35 @@ class ShipmentServiceUnitTest {
         when(userRepository.findByUsername("staff")).thenReturn(Optional.of(actor));
         when(stockBalanceRepository.findByProductIdAndWarehouseIdAndZoneId(100L, 1L, 10L)).thenReturn(Optional.of(balance));
 
-        assertThatThrownBy(() -> shipmentService.cancelShipment(7L, "staff"))
+        assertThatThrownBy(() -> shipmentService.cancelShipment(7L, true, "staff"))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("maksimum sınırı aşıyor");
 
         verify(stockBalanceRepository, never()).save(any());
+    }
+
+    @Test
+    void cancelShipment_inTransit_throwsWhenPhysicallyReturnedIsFalse() {
+        shipment.setStatus(ShipmentStatus.IN_TRANSIT);
+        salesOrder.setStatus(SalesOrderStatus.SHIPPED);
+
+        when(shipmentRepository.findById(7L)).thenReturn(Optional.of(shipment));
+
+        assertThatThrownBy(() -> shipmentService.cancelShipment(7L, false, "staff"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("fiziksel olarak geri döndüğü onaylanmalıdır");
+
+        verify(stockBalanceRepository, never()).save(any());
+    }
+
+    @Test
+    void shipOrder_throwsWhenCarrierOrTrackingNoIsBlank() {
+        assertThatThrownBy(() -> shipmentService.shipOrder(7L, "   ", "YK-123", "staff"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("boş bırakılamaz");
+
+        assertThatThrownBy(() -> shipmentService.shipOrder(7L, "Yurtiçi", "  ", "staff"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("boş bırakılamaz");
     }
 }

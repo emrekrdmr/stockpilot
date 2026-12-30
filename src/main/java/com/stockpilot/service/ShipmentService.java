@@ -9,6 +9,7 @@ import com.stockpilot.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -37,6 +38,9 @@ public class ShipmentService {
 
     @Transactional
     public Shipment shipOrder(Long shipmentId, String carrier, String trackingNo, String actorUsername) {
+        if (!StringUtils.hasText(carrier) || !StringUtils.hasText(trackingNo)) {
+            throw new BusinessRuleException("Kargo firması ve takip numarası boş bırakılamaz.");
+        }
         Shipment shipment = findById(shipmentId);
         if (shipment.getStatus() != ShipmentStatus.PREPARING) {
             throw new BusinessRuleException("Yalnızca PREPARING durumundaki sevkiyatlar yola çıkarılabilir.");
@@ -81,8 +85,8 @@ public class ShipmentService {
             stockMovementRepository.save(movement);
         }
 
-        shipment.setCarrier(carrier);
-        shipment.setTrackingNo(trackingNo);
+        shipment.setCarrier(carrier.trim());
+        shipment.setTrackingNo(trackingNo.trim());
         shipment.setStatus(ShipmentStatus.IN_TRANSIT);
         shipment.setShippedAt(now);
         Shipment savedShipment = shipmentRepository.save(shipment);
@@ -117,12 +121,20 @@ public class ShipmentService {
 
     @Transactional
     public Shipment cancelShipment(Long shipmentId, String actorUsername) {
+        return cancelShipment(shipmentId, false, actorUsername);
+    }
+
+    @Transactional
+    public Shipment cancelShipment(Long shipmentId, boolean physicallyReturned, String actorUsername) {
         Shipment shipment = findById(shipmentId);
         if (shipment.getStatus() == ShipmentStatus.DELIVERED) {
             throw new BusinessRuleException("Teslim edilmiş (DELIVERED) sevkiyat iptal edilemez.");
         }
         if (shipment.getStatus() == ShipmentStatus.CANCELLED) {
             throw new BusinessRuleException("Sevkiyat zaten iptal edilmiş.");
+        }
+        if (shipment.getStatus() == ShipmentStatus.IN_TRANSIT && !physicallyReturned) {
+            throw new BusinessRuleException("Yoldaki (IN_TRANSIT) sevkiyatın iptali için ürünlerin depoya fiziksel olarak geri döndüğü onaylanmalıdır.");
         }
 
         User actor = getActor(actorUsername);

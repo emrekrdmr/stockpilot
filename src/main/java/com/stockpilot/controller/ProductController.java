@@ -30,6 +30,7 @@ public class ProductController {
     public String productForm(@PathVariable(required = false) Long id, Model model) {
         Product product = (id != null) ? masterDataService.findProductById(id) : new Product();
         model.addAttribute("product", product);
+        model.addAttribute("unitLocked", id != null && masterDataService.isProductUnitLocked(id));
         model.addAttribute("categories", masterDataService.findAllCategories());
         model.addAttribute("units", masterDataService.findAllUnits());
         return "product-form";

@@ -1,9 +1,12 @@
 package com.stockpilot.unit;
 
+import com.stockpilot.entity.Category;
 import com.stockpilot.entity.Customer;
+import com.stockpilot.entity.Product;
 import com.stockpilot.entity.Role;
 import com.stockpilot.entity.StockBalance;
 import com.stockpilot.entity.Supplier;
+import com.stockpilot.entity.UnitOfMeasure;
 import com.stockpilot.entity.User;
 import com.stockpilot.entity.Warehouse;
 import com.stockpilot.entity.enums.PurchaseOrderStatus;
@@ -48,6 +51,7 @@ class UserAndMasterDataUnitTest {
     @Mock private SupplierRepository supplierRepository;
     @Mock private CustomerRepository customerRepository;
     @Mock private StockBalanceRepository stockBalanceRepository;
+    @Mock private StockMovementRepository stockMovementRepository;
     @Mock private PurchaseOrderRepository purchaseOrderRepository;
     @Mock private SalesOrderRepository salesOrderRepository;
     @Mock private ShipmentRepository shipmentRepository;
@@ -342,5 +346,33 @@ class UserAndMasterDataUnitTest {
                 .hasMessageContaining("Devam eden");
 
         verify(customerRepository, never()).save(any());
+    }
+
+    @Test
+    void saveProduct_throwsWhenChangingUnitOfProductWithStockOrMovementHistory() {
+        Category cat = new Category();
+        cat.setId(1L);
+        UnitOfMeasure unitAdet = new UnitOfMeasure();
+        unitAdet.setId(1L);
+        UnitOfMeasure unitKg = new UnitOfMeasure();
+        unitKg.setId(2L);
+
+        Product existing = new Product();
+        existing.setId(10L);
+        existing.setSku("SKU-10");
+        existing.setUnit(unitAdet);
+
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(cat));
+        when(unitOfMeasureRepository.findById(2L)).thenReturn(Optional.of(unitKg));
+        when(productRepository.findById(10L)).thenReturn(Optional.of(existing));
+        when(stockBalanceRepository.findByProductId(10L)).thenReturn(List.of(new StockBalance()));
+
+        assertThatThrownBy(() -> masterDataService.saveProduct(
+                10L, "SKU-10", "Ürün", 1L, 2L,
+                BigDecimal.TEN, BigDecimal.TEN, 5, "admin"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("ölçü birimi değiştirilemez");
+
+        verify(productRepository, never()).save(any());
     }
 }

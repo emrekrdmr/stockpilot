@@ -45,9 +45,19 @@
                               th:action="@{/shipments/{id}/deliver(id=${s.id})}" method="post" class="d-inline">
                             <button type="submit" class="btn btn-success btn-sm">Teslim Edildi</button>
                         </form>
-                        <form th:if="${s.status.name() == 'PREPARING' || s.status.name() == 'IN_TRANSIT'}"
+                        <form th:if="${s.status.name() == 'PREPARING'}"
                               sec:authorize="hasAnyRole('ADMIN', 'MANAGER')"
                               th:action="@{/shipments/{id}/cancel(id=${s.id})}" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">İptal Et</button>
+                        </form>
+                        <form th:if="${s.status.name() == 'IN_TRANSIT'}"
+                              sec:authorize="hasAnyRole('ADMIN', 'MANAGER')"
+                              th:action="@{/shipments/{id}/cancel(id=${s.id})}" method="post"
+                              class="d-inline-flex gap-2 align-items-center">
+                            <label class="form-check-label small text-danger d-inline-flex align-items-center gap-1">
+                                <input type="checkbox" name="physicallyReturned" value="true" class="form-check-input mt-0" required>
+                                Fiziksel iade alındı
+                            </label>
                             <button type="submit" class="btn btn-outline-danger btn-sm">İptal Et</button>
                         </form>
                     </td>

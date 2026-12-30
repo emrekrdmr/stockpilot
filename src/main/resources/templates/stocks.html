@@ -36,9 +36,9 @@
                     <td th:text="${b.product.name}"></td>
                     <td th:text="${b.warehouse.code + ' - ' + b.warehouse.name}"></td>
                     <td th:text="${b.zone.zoneCode}"></td>
-                    <td class="fw-bold" th:text="${b.quantity}"></td>
-                    <td class="text-warning fw-semibold" th:text="${b.reservedQuantity}"></td>
-                    <td class="fw-bold text-primary" th:text="${b.availableQuantity}"></td>
+                    <td class="fw-bold" th:text="${b.quantity + ' ' + b.product.unit.code}"></td>
+                    <td class="text-warning fw-semibold" th:text="${b.reservedQuantity + ' ' + b.product.unit.code}"></td>
+                    <td class="fw-bold text-primary" th:text="${b.availableQuantity + ' ' + b.product.unit.code}"></td>
                     <td th:text="${b.product.minStockLevel}"></td>
                     <td class="small" th:text="${#temporals.format(b.updatedAt, 'dd.MM.yyyy HH:mm')}"></td>
                 </tr>

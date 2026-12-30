@@ -9,10 +9,10 @@ import java.util.List;
 
 public interface StockMovementRepository extends JpaRepository<StockMovement, Long> {
 
-    @EntityGraph(attributePaths = {"product", "warehouse", "zone", "createdBy"})
+    @EntityGraph(attributePaths = {"product", "product.unit", "warehouse", "zone", "createdBy"})
     List<StockMovement> findTop10ByOrderByCreatedAtDesc();
 
-    @EntityGraph(attributePaths = {"product", "warehouse", "zone", "createdBy"})
+    @EntityGraph(attributePaths = {"product", "product.unit", "warehouse", "zone", "createdBy"})
     List<StockMovement> findAllByOrderByCreatedAtDesc();
 
     List<StockMovement> findByProductIdOrderByCreatedAtDesc(Long productId);
@@ -20,4 +20,6 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, Lo
     List<StockMovement> findByWarehouseIdOrderByCreatedAtDesc(Long warehouseId);
 
     List<StockMovement> findByMovementTypeOrderByCreatedAtDesc(MovementType movementType);
+
+    boolean existsByProductId(Long productId);
 }

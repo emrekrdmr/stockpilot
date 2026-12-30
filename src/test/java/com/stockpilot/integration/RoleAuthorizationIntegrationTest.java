@@ -3,21 +3,28 @@ package com.stockpilot.integration;
 import com.stockpilot.dto.OrderItemRequest;
 import com.stockpilot.entity.Product;
 import com.stockpilot.entity.StorageZone;
+import com.stockpilot.entity.User;
 import com.stockpilot.entity.Warehouse;
+import com.stockpilot.entity.enums.RoleName;
 import com.stockpilot.repository.*;
 import com.stockpilot.service.PurchaseOrderService;
 import com.stockpilot.service.SalesOrderService;
+import com.stockpilot.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 import java.util.List;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -29,6 +36,7 @@ class RoleAuthorizationIntegrationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private PurchaseOrderService purchaseOrderService;
     @Autowired private SalesOrderService salesOrderService;
+    @Autowired private UserService userService;
     @Autowired private ShipmentRepository shipmentRepository;
     @Autowired private SupplierRepository supplierRepository;
     @Autowired private CustomerRepository customerRepository;
@@ -218,5 +226,42 @@ class RoleAuthorizationIntegrationTest {
                         .with(csrf())
                         .param("productId", "1"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void deactivatedUserSessionIsInvalidatedAndRedirectedOnNextRequest() throws Exception {
+        String uname = "sess_deact_" + System.currentTimeMillis();
+        User created = userService.createUser(uname, "pass123", "Session Test", uname + "@stockpilot.com", RoleName.STAFF, "admin");
+
+        MvcResult loginResult = mockMvc.perform(formLogin("/login").user(uname).password("pass123"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+        MockHttpSession session = (MockHttpSession) loginResult.getRequest().getSession(false);
+
+        mockMvc.perform(get("/dashboard").session(session)).andExpect(status().isOk());
+
+        userService.toggleActive(created.getId(), false, "admin");
+
+        mockMvc.perform(get("/dashboard").session(session))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?disabled"));
+    }
+
+    @Test
+    void demotedUserSessionRefreshesAuthorityImmediately() throws Exception {
+        String uname = "sess_role_" + System.currentTimeMillis();
+        User created = userService.createUser(uname, "pass123", "Role Test", uname + "@stockpilot.com", RoleName.MANAGER, "admin");
+
+        MvcResult loginResult = mockMvc.perform(formLogin("/login").user(uname).password("pass123"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+        MockHttpSession session = (MockHttpSession) loginResult.getRequest().getSession(false);
+
+        mockMvc.perform(get("/products").session(session)).andExpect(status().isOk());
+
+        userService.changeUserRole(created.getId(), RoleName.STAFF, "admin");
+
+        mockMvc.perform(get("/products").session(session))
+                .andExpect(status().isForbidden());
     }
 }

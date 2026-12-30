@@ -45,9 +45,10 @@ public class ShipmentController {
     @PostMapping("/{id}/cancel")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public String cancelShipment(@PathVariable Long id,
+                                 @RequestParam(defaultValue = "false") boolean physicallyReturned,
                                  Authentication auth,
                                  RedirectAttributes redirectAttributes) {
-        shipmentService.cancelShipment(id, auth.getName());
+        shipmentService.cancelShipment(id, physicallyReturned, auth.getName());
         redirectAttributes.addFlashAttribute("successMessage", "Sevkiyat iptal edildi ve stoklar güncellendi.");
         return "redirect:/shipments";
     }

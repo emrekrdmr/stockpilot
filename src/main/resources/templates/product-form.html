@@ -33,10 +33,14 @@
                     </div>
                     <div class="col-md-6">
                         <label for="unitId" class="form-label">Ölçü Birimi</label>
-                        <select id="unitId" name="unitId" class="form-select" required>
+                        <input type="hidden" name="unitId" th:if="${unitLocked and product.unit != null}" th:value="${product.unit.id}">
+                        <select id="unitId" name="unitId" class="form-select" th:disabled="${unitLocked}" required>
                             <option th:each="u : ${units}" th:value="${u.id}" th:text="${u.code + ' - ' + u.name}"
                                     th:selected="${product.unit != null && product.unit.id == u.id}"></option>
                         </select>
+                        <div th:if="${unitLocked}" class="form-text text-warning">
+                            Stok bakiyesi veya hareket geçmişi bulunan ürünün ölçü birimi değiştirilemez.
+                        </div>
                     </div>
                     <div class="col-md-4">
                         <label for="unitCost" class="form-label">Birim Maliyet (₺)</label>
